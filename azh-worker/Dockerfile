@@ -6,21 +6,16 @@
 # generator baked in the base): the seven communication signals ride the communication MCP
 # transport; there is no GitHub MCP server — `gh` is the worker's one GitHub interface
 # (ADR-0008; the gh CLI below shares the write PAT with git push).
-# The .NET SDK the worker builds/tests with is a FLEET policy, not a per-repository fit: the
-# worker runs against every registered repository (the repository registry, ADR-0011), so the image carries
-# the latest SDK of the major the fleet is expected to use. A target repo's own global.json
-# (it arrives via the workspace clone) remains the repo's lever. Supporting a NEW SDK major =
-# bump this ARG = a profile image bump. Copied from the official image, never a curl|bash
-# install script at build time. (.NET 10 publishes no Debian-slim variants: the official SDK
-# image is Ubuntu noble; the SDK ships its own bits, only its libc deps are installed below.)
+# The profile carries NO language SDK of its own: the base image ships Node.js + the distro
+# Python (agents/_runtime/Dockerfile), git and ripgrep — a served repository's toolchain comes
+# with the repository (its clone, its own pins) and the agent builds/tests with it (the operator
+# dropped the fleet's .NET SDK — PR #154: the fleet policy no longer names a .NET major).
 # Build plane (ticket #132): every pin is the Build group of deploy/config/settings.json,
 # passed as build args by the task recipes (deploy/config/settings-env.sh) — no defaults.
 ARG AGENT_BASE_IMAGE
-ARG DOTNET_SDK_IMAGE
 ARG DOCKER_CLI_IMAGE
 ARG DOCKER_COMPOSE_IMAGE
 
-FROM ${DOTNET_SDK_IMAGE} AS dotnet
 
 # Docker CLI + compose plugin (owner decision, ticket #85 — fleet policy): projects the agent
 # serves may drive `docker compose` against their VM's daemon (DOCKER_HOST, unsecured TCP —
@@ -46,11 +41,6 @@ FROM ${AGENT_BASE_IMAGE}
 # the settings file's Build group (Build:GhVersion).
 ARG GH_VERSION
 ARG TARGETARCH
-# The .NET runtime dependencies (libicu/ICU data, libstdc++, zlib) the copied SDK needs on
-# bookworm-slim (libssl3/libgcc-s1/libc6 already ship in the base).
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends libicu72 libstdc++6 zlib1g \
-    && rm -rf /var/lib/apt/lists/*
 
 # gh CLI from the pinned official release .deb (dpkg, no unversioned scripts), verified against
 # the checksums file published in the same release. TARGETARCH is set by the builder.
@@ -68,12 +58,6 @@ RUN apt-get update \
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose \
     /usr/local/lib/docker/cli-plugins/docker-compose
-
-COPY --from=dotnet /usr/share/dotnet /usr/share/dotnet
-ENV DOTNET_ROOT=/usr/share/dotnet \
-    DOTNET_CLI_TELEMETRY_OPTOUT=1 \
-    DOTNET_NOLOGO=1 \
-    PATH="/usr/share/dotnet:/usr/share/dotnet/tools:${PATH}"
 
 COPY agent.json APPEND_SYSTEM.md settings.json models.json /opt/pi-agent/profile/
 COPY skills/ /opt/pi-agent/profile/skills/

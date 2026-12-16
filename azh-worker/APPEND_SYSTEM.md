@@ -114,7 +114,7 @@ skills point to them. Load a skill when your current work calls for it.
 
 - The repository is checked out at `/workspace` (an existing checkout means a retry
   reuse — continue from its current state, never re-clone or reset it).
-- The image ships Node.js, the .NET SDK and Python 3. Build and test with the repository's
+- The image ships Node.js and Python 3. Build and test with the repository's
   own tooling. Python installs are venv-first: `pip3` refuses the system environment (PEP
   668) — create a venv for anything the repository needs.
 - Prefer small, focused commits with concise messages.
