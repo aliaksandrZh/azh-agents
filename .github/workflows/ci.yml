@@ -78,5 +78,6 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: git diff --exit-code -- dist
+      # Reproducibility gate: dist is not committed — build once, rebuild, compare.
+      - run: pnpm build && cp -a dist dist-baseline && rm -rf dist && pnpm build
+      - run: diff -r dist dist-baseline

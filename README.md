@@ -67,6 +67,9 @@ beside `agent.json` and the MCP server and bridge route policy load it file-firs
 
 ## Provisioning an agent image
 
+The provisioner copies the built runtime (`dist/`, `node_modules/`) into the build
+context, so run `pnpm build` first (CI does it before integration tests).
+
 ```ts
 import { createDockerClient } from "azh-ts-docker";
 import { provisionAgentImage, dockerImageBuilder } from "@aliaksandrzh/azh-agents/provision";
