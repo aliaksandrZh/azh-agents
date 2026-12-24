@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { provisionAgentImage, type BuildContext, type ImageBuilder } from "./provision.ts";
+import { provisionAgentImage, type BuildContext, type ImageBuilder, type ProvisionOptions } from "./provision.ts";
 import type { AgentProfile } from "../agents/profile.ts";
 
 const FIXTURES = join(import.meta.dirname, "..", "..", "tests", "fixtures", "definitions");
@@ -27,27 +27,45 @@ function fakeBuilder(imageIds: Record<string, string> = {}): ImageBuilder & { bu
   };
 }
 
-const baseOptions = {
+/** A minimal fake runtime root — the unit lane must not depend on a real build. */
+function fakeRuntimeRoot(): string {
+  const root = mkdtempSync(join(tmpdir(), "provision-runtime-"));
+  writeFileSync(join(root, "package.json"), JSON.stringify({ name: "fake-runtime" }));
+  mkdirSync(join(root, "dist"), { recursive: true });
+  writeFileSync(join(root, "dist", "index.js"), "");
+  mkdirSync(join(root, "node_modules"), { recursive: true });
+  writeFileSync(join(root, "node_modules", ".keep"), "");
+  mkdirSync(join(root, "docker", "helpers"), { recursive: true });
+  writeFileSync(join(root, "docker", "agent.Dockerfile"), "ARG NODE_IMAGE\nFROM ${NODE_IMAGE}\n");
+  writeFileSync(join(root, "docker", "helpers", "gh-pat-file"), "#!/bin/sh\n");
+  return root;
+}
+
+const baseOptions: ProvisionOptions = {
   name: "azh-worker",
   definitionsDir: FIXTURES,
   tag: "azh-worker:test",
   nodeImage: "node:26-slim",
   piVersion: "1.6.0",
+  runtimeRoot: fakeRuntimeRoot(),
 };
 
 /** The staging context is transient, so evidence must be gathered at hook time. */
 async function provisionCapturing(
   builder: ReturnType<typeof fakeBuilder>,
-  hooks: Parameters<typeof provisionAgentImage>[1]["hooks"],
+  options: ProvisionOptions,
 ): Promise<{ context: BuildContext | null }> {
   const captured: { context: BuildContext | null } = { context: null };
-  await provisionAgentImage(builder, { ...baseOptions, hooks: {
-    ...hooks,
-    onContext: (context) => {
-      captured.context = context;
-      hooks?.onContext?.(context);
+  await provisionAgentImage(builder, {
+    ...options,
+    hooks: {
+      ...options.hooks,
+      onContext: (context) => {
+        captured.context = context;
+        options.hooks?.onContext?.(context);
+      },
     },
-  } });
+  });
   return captured;
 }
 
@@ -72,16 +90,19 @@ describe("provisionAgentImage", () => {
     const builder = fakeBuilder({ "azh-worker:test": "sha256:1" });
     let contextState: unknown = null;
     const { context } = await provisionCapturing(builder, {
-      onContext: (context) => {
-        const path = context.path;
-        contextState = {
-          manifest: JSON.parse(readFileSync(join(path, "profile", "agent.json"), "utf8")),
-          catalog: JSON.parse(readFileSync(join(path, "profile", "tools-catalog.json"), "utf8")),
-          skill: existsSync(join(path, "profile", "skills", "code-review", "SKILL.md")),
-          dockerfile: readFileSync(join(path, "docker", "agent.Dockerfile"), "utf8"),
-          runtime: existsSync(join(path, "dist", "index.js")),
-          helpers: existsSync(join(path, "docker", "helpers", "gh-pat-file")),
-        };
+      ...baseOptions,
+      hooks: {
+        onContext: (seen) => {
+          const path = seen.path;
+          contextState = {
+            manifest: JSON.parse(readFileSync(join(path, "profile", "agent.json"), "utf8")),
+            catalog: JSON.parse(readFileSync(join(path, "profile", "tools-catalog.json"), "utf8")),
+            skill: existsSync(join(path, "profile", "skills", "code-review", "SKILL.md")),
+            dockerfile: readFileSync(join(path, "docker", "agent.Dockerfile"), "utf8"),
+            runtime: existsSync(join(path, "dist", "index.js")),
+            helpers: existsSync(join(path, "docker", "helpers", "gh-pat-file")),
+          };
+        },
       },
     });
     expect(context).not.toBeNull();
@@ -104,7 +125,10 @@ describe("provisionAgentImage", () => {
   it("the staging context is removed after the build, success or failure", async () => {
     const builder = fakeBuilder({ "azh-worker:test": "sha256:2" });
     let successContext = "";
-    await provisionCapturing(builder, { onContext: (context) => { successContext = context.path; } });
+    await provisionCapturing(builder, {
+      ...baseOptions,
+      hooks: { onContext: (context) => { successContext = context.path; } },
+    });
     expect(existsSync(successContext)).toBe(false);
 
     let failedContext = "";

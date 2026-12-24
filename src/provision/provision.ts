@@ -47,6 +47,10 @@ export interface ProvisionOptions {
   /** Base image and pinned pi version — both explicit, so images stay reproducible. */
   nodeImage: string;
   piVersion: string;
+  /** Where the runtime assets come from: dist/, node_modules/, package.json and
+   * docker/ (agent.Dockerfile + credential helpers). Defaults to the package root;
+   * tests inject a fixture runtime so the unit lane needs no build. */
+  runtimeRoot?: string;
   hooks?: ProvisionHooks;
 }
 
@@ -58,8 +62,9 @@ export async function provisionAgentImage(builder: ImageBuilder, options: Provis
   const context = stagingContext();
   try {
     materializeProfile(definition, join(context.path, "profile"));
-    copyAgentRuntime(context.path);
-    copyAgentDockerfile(context.path);
+    const runtimeRoot = options.runtimeRoot ?? packageRootDir();
+    copyAgentRuntime(context.path, runtimeRoot);
+    copyAgentDockerfile(context.path, runtimeRoot);
     hooks.onProvisionCredentials?.(context, definition.credentials);
     hooks.onContext?.(context);
 
@@ -100,16 +105,15 @@ function stagingContext(): BuildContext {
 /** Copies the built runtime (dist, node_modules, package.json, credential helpers)
  * into the context. No pnpm install runs inside the build, so no npm token is needed
  * — and none can leak: the image carries no registry credentials at all. */
-function copyAgentRuntime(contextPath: string): void {
-  const packageRoot = packageRootDir();
+function copyAgentRuntime(contextPath: string, runtimeRoot: string): void {
   for (const entry of ["dist", "node_modules", "package.json"]) {
-    cpSync(join(packageRoot, entry), join(contextPath, entry), { recursive: true });
+    cpSync(join(runtimeRoot, entry), join(contextPath, entry), { recursive: true });
   }
-  cpSync(join(packageRoot, "docker", "helpers"), join(contextPath, "docker", "helpers"), { recursive: true });
+  cpSync(join(runtimeRoot, "docker", "helpers"), join(contextPath, "docker", "helpers"), { recursive: true });
 }
 
-function copyAgentDockerfile(contextPath: string): void {
-  cpSync(join(packageRootDir(), "docker", "agent.Dockerfile"), join(contextPath, "docker", "agent.Dockerfile"));
+function copyAgentDockerfile(contextPath: string, runtimeRoot: string): void {
+  cpSync(join(runtimeRoot, "docker", "agent.Dockerfile"), join(contextPath, "docker", "agent.Dockerfile"));
 }
 
 function packageRootDir(): string {
