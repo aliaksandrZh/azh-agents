@@ -142,7 +142,7 @@ image layers.
 pnpm install
 pnpm typecheck
 pnpm test:unit
-AGENTS_INTEGRATION=1 pnpm test:integration
+pnpm test:integration
 pnpm build
 ```
 

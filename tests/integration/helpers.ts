@@ -13,8 +13,6 @@ export const STUB = srcPath("stub/cli.ts");
 export const MCP_SERVER = srcPath("mcp/cli.ts");
 export const ENTRY = srcPath("entry/cli.ts");
 
-export const INTEGRATION_ENABLED = process.env.AGENTS_INTEGRATION === "1";
-
 export const BRIDGE_SETTINGS_ENV = {
   PI_MAX_LOG_MB: "50",
   BRIDGE_HTTP_DELIVERY_TIMEOUT_SECONDS: "30",

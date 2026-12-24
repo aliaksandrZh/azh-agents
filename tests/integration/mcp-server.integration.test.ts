@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { spawnSync, execFileSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { MCP_SERVER, INTEGRATION_ENABLED, tempDir, cleanupAll, initWorkspaceRepo } from "./helpers.ts";
+import { MCP_SERVER, tempDir, cleanupAll, initWorkspaceRepo } from "./helpers.ts";
 
 function rpc(manifestPath: string, requests: unknown[], env: NodeJS.ProcessEnv = {}): { id?: unknown; result?: Record<string, unknown>; error?: { code: number; message: string } }[] {
   const input = requests.map((r) => JSON.stringify(r)).join("\n") + "\n";
@@ -23,7 +23,7 @@ const initialize = (manifestPath: string) =>
 const listRequest = { jsonrpc: "2.0", id: 2, method: "tools/list" };
 const call = (name: string, args: unknown) => ({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name, arguments: args } });
 
-describe.skipIf(!INTEGRATION_ENABLED)("communication-channel MCP server over stdio", () => {
+describe("communication-channel MCP server over stdio", () => {
   it("registers only the manifest's communication tools; unlisted and unknown names are not registered", () => {
     const dir = tempDir("comm-");
     try {

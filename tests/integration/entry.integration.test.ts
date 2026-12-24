@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { INTEGRATION_ENABLED, cleanupAll, initWorkspaceRepo } from "./helpers.ts";
+import { cleanupAll, initWorkspaceRepo } from "./helpers.ts";
 import { prepareWorkspace, EntryError, WorkspaceReuseError, ReviewSourceUnavailableError } from "../../src/entry/entry.ts";
 import type { EntryDeps } from "../../src/entry/entry.ts";
 
@@ -87,7 +87,7 @@ function restoreWritable(root: string): void {
   restore(root);
 }
 
-describe.skipIf(!INTEGRATION_ENABLED)("agent entry clone prelude against a real git remote", () => {
+describe("agent entry clone prelude against a real git remote", () => {
   it("plain clones the default branch into an empty workspace and scrubs the remote URL", () => {
     const { workspace, origin } = initWorkspaceRepo("entry-plain-");
     const target = sibling(origin, "clone-plain");

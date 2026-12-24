@@ -42,7 +42,5 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test:unit
       - run: pnpm test:integration
-        env:
-          AGENTS_INTEGRATION: '1'
       - run: pnpm build
       - run: pnpm publish --no-git-checks

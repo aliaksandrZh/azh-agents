@@ -4,12 +4,12 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
-  BRIDGE, STUB, INTEGRATION_ENABLED, tempDir, cleanupAll,
+  BRIDGE, STUB, tempDir, cleanupAll,
   fakeRuntimeApi, e2eDirs, e2eCleanup, spawnE2eBridge, bridgeExit, listen,
   expectedToolRoute, BRIDGE_SETTINGS_ENV, readText,
 } from "./helpers.ts";
 
-describe.skipIf(!INTEGRATION_ENABLED)("bridge end-to-end stop path", () => {
+describe("bridge end-to-end stop path", () => {
   it("signal observed → clear_queue/abort settle → terminal cancelled delivered", async () => {
     const runId = "stop-e2e-run";
     const workspace = tempDir("ws-e2e-");
@@ -73,7 +73,7 @@ describe.skipIf(!INTEGRATION_ENABLED)("bridge end-to-end stop path", () => {
   });
 });
 
-describe.skipIf(!INTEGRATION_ENABLED)("bridge end-to-end communication-tool wire", () => {
+describe("bridge end-to-end communication-tool wire", () => {
   it("each completed communication call becomes one `tool` callback with the deterministic eventId", async () => {
     const runId = "tool-route-e2e-run";
     const dirs = e2eDirs();
@@ -272,7 +272,7 @@ describe.skipIf(!INTEGRATION_ENABLED)("bridge end-to-end communication-tool wire
   });
 });
 
-describe.skipIf(!INTEGRATION_ENABLED)("bridge end-to-end completion mandate", () => {
+describe("bridge end-to-end completion mandate", () => {
   it("the observed report_completion settles the run completed with summary, git facts and session path", async () => {
     const runId = "completion-e2e-run";
     const dirs = e2eDirs();
@@ -349,7 +349,7 @@ describe.skipIf(!INTEGRATION_ENABLED)("bridge end-to-end completion mandate", ()
   });
 });
 
-describe.skipIf(!INTEGRATION_ENABLED)("bridge end-to-end forward_progress_events", () => {
+describe("bridge end-to-end forward_progress_events", () => {
   it("only the listed types reach route `events`, the rest never leaves the bridge", async () => {
     const runId = "forward-events-run";
     const dirs = e2eDirs();
@@ -438,7 +438,7 @@ describe.skipIf(!INTEGRATION_ENABLED)("bridge end-to-end forward_progress_events
   });
 });
 
-describe.skipIf(!INTEGRATION_ENABLED)("bridge /mcp status probe", () => {
+describe("bridge /mcp status probe", () => {
   it("a failed server fails the run before the task prompt, with pi's full reason", async () => {
     const runId = "mcp-probe-run";
     const dirs = e2eDirs();
@@ -466,7 +466,7 @@ describe.skipIf(!INTEGRATION_ENABLED)("bridge /mcp status probe", () => {
   });
 });
 
-describe.skipIf(!INTEGRATION_ENABLED)("bridge end-to-end worker loop", () => {
+describe("bridge end-to-end worker loop", () => {
   it("clarify → spec + decision gate → implement across three continuation Runs", async () => {
     const workspace = tempDir("ws-loop-");
     const sessionDir = tempDir("session-loop-");
@@ -557,7 +557,7 @@ describe.skipIf(!INTEGRATION_ENABLED)("bridge end-to-end worker loop", () => {
   });
 });
 
-describe.skipIf(!INTEGRATION_ENABLED)("bridge log trio", () => {
+describe("bridge log trio", () => {
   it("captures the run's stdout, stderr and bridge log in the per-Run logs dir", async () => {
     const runId = "logs-e2e-run";
     const dirs = e2eDirs();
@@ -590,7 +590,7 @@ describe.skipIf(!INTEGRATION_ENABLED)("bridge log trio", () => {
   });
 });
 
-describe.skipIf(!INTEGRATION_ENABLED)("bridge tool route with delivery guard hints", () => {
+describe("bridge tool route with delivery guard hints", () => {
   it("route-tool args carry the tool_execution_start args verbatim", async () => {
     const runId = "args-verbatim-run";
     const dirs = e2eDirs();

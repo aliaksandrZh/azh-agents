@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { STUB, INTEGRATION_ENABLED, tempDir, cleanupAll, readText } from "./helpers.ts";
+import { STUB, tempDir, cleanupAll, readText } from "./helpers.ts";
 import { EventMapper, isSuccessfulToolEnd, normalizeToolName } from "../../src/bridge/event-mapper.ts";
 
-describe.skipIf(!INTEGRATION_ENABLED)("stub agent CLI (real process)", () => {
+describe("stub agent CLI (real process)", () => {
   it("answers one prompt with the mapped event set and settles", () => {
     const workspace = tempDir("ws-stub-");
     const sessionDir = tempDir("session-");
