@@ -55,6 +55,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      # The provisioner integration test builds an image from the built runtime, so dist
+      # must exist here (dist is gitignored — nothing committed to lean on).
+      - run: pnpm build
       - run: pnpm test:integration
 
   build:
