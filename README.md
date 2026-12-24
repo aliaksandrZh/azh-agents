@@ -26,8 +26,7 @@ pnpm add @aliaksandrzh/azh-agents
 | Component | Bin | Purpose |
 |---|---|---|
 | Runtime Bridge | `azh-agents-bridge` | Supervises the agent (real Pi in `--mode rpc` or the stub) inside the agent container, maps the RPC event stream to RunEvents, spools every callback durably before sending, delivers to the worker's `/events` endpoint, owns the completion mandate and the stop sequence. |
-| Communication MCP server | `azh-agents-mcp` | Exposes ONLY the agent manifest's communication tools (intersection with the seven-signal vocabulary) over MCP stdio; validates payloads with zod, answers with hints. |
-| mcp.json generator | `azh-agents-generate-mcpjson` | Emits the profile's `mcp.json` from its `agent.json` manifest. |
+| Communication MCP server | `azh-agents-mcp` | Exposes ONLY the agent manifest's communication tools (intersection with the merged tool catalog) over MCP stdio; validates payloads against the catalog field rows, answers with hints. |
 | Stub agent | `azh-agents-stub` | The pi-RPC-shaped fake agent (scenario levers: `succeed`, `no_completion`, `escalate`, `bad_payload`, `fail`, `hang`, `never_start`, `permission_denied`, `mcp_failed`, `worker_loop`). |
 | Container entry | `azh-agents-entry` | The clone prelude "token → clone → scrub", parameterized by the profile manifest's `clone_mode` (`none`, `plain`, `branch-continue`, `pinned-review`). |
 

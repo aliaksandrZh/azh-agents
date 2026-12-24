@@ -8,14 +8,13 @@ by failure.
 
 ## What the package gives the worker
 
-`@aliaksandrzh/azh-agents` ships five bins and the definition loader + provisioner:
+`@aliaksandrzh/azh-agents` ships four bins and the definition loader + provisioner:
 
 | Bin | Role in the container |
 |---|---|
 | `azh-agents-entry` | The container ENTRYPOINT. Runs the clone prelude (including exporting the profile's credential pointers), then execs the agent process (the bridge). |
 | `azh-agents-bridge` | The container CMD. Supervises the agent (Pi in `--mode rpc`, or the stub), maps events, spools and delivers callbacks. |
 | `azh-agents-mcp` | The agent's communication MCP server (started BY the agent, not by the worker). |
-| `azh-agents-generate-mcpjson` | Emits a profile's `mcp.json` at materialization. |
 | `azh-agents-stub` | The pi-RPC-shaped stub agent (scenario levers for testing the pipeline). |
 
 **Agents are not in the package.** The worker owns a definitions directory — one

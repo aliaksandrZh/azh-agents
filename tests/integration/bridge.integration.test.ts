@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createServer } from "node:http";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   BRIDGE, STUB, tempDir, cleanupAll,
   fakeRuntimeApi, e2eDirs, e2eCleanup, spawnE2eBridge, bridgeExit, listen,

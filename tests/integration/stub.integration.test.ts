@@ -65,7 +65,7 @@ describe("stub agent CLI (real process)", () => {
       });
       expect(child.status, child.stderr).toBe(0);
       const emitted: { type: string; payload: Record<string, unknown> }[] = [];
-      const mapper = new EventMapper((entry) => emitted.push(entry.body), 5);
+      const mapper = new EventMapper((entry) => emitted.push(entry.body));
       for (const line of child.stdout.split("\n").filter(Boolean)) mapper.onLine(line);
       expect(mapper.settled).toBe(true);
       expect(emitted.map((e) => e.type)).toEqual([
@@ -142,7 +142,7 @@ describe("stub agent CLI (real process)", () => {
       });
       expect(child.status, child.stderr).toBe(0);
       const emitted: { type: string; payload: Record<string, unknown> }[] = [];
-      const mapper = new EventMapper((entry) => emitted.push(entry.body), 5);
+      const mapper = new EventMapper((entry) => emitted.push(entry.body));
       for (const line of child.stdout.split("\n").filter(Boolean)) mapper.onLine(line);
       const badEnd = emitted.find((e) => e.type === "tool_completed"
         && e.payload.toolName === "mcp__communication__report_progress")!;

@@ -4,7 +4,7 @@ import type { RunEventBody } from "./event-mapper.ts";
 
 function mapped(lines: string[]): { emitted: RunEventBody[]; mapper: EventMapper } {
   const emitted: RunEventBody[] = [];
-  const mapper = new EventMapper((entry) => emitted.push(entry.body), 5);
+  const mapper = new EventMapper((entry) => emitted.push(entry.body));
   for (const line of lines) mapper.onLine(line);
   return { emitted, mapper };
 }
@@ -133,7 +133,7 @@ describe("isSuccessfulToolEnd", () => {
     const mapper = new EventMapper((entry) => {
       if (entry.body.type === "tool_completed" && isSuccessfulToolEnd(entry.body.payload))
         names.add(normalizeToolName(entry.body.payload.toolName)!);
-    }, 5);
+    });
     for (const line of lines([
       { type: "tool_execution_end", toolCallId: "ok", toolName: "mcp__communication__report_completion", isError: false },
       { type: "tool_execution_end", toolCallId: "bad", toolName: "mcp__communication__report_completion", isError: true },

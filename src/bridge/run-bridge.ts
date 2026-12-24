@@ -4,9 +4,8 @@ import { completionNudgePrompt, renderPrompt } from "./prompt.ts";
 import type { RunInput } from "./prompt.ts";
 import { completedTerminal, cancelledTerminal, failureTerminal } from "./terminals.ts";
 import { buildGracefulStopSequence } from "./stop.ts";
-import type { RoutePolicy } from "./route-policy.ts";
 import type {
-  BridgeRunConfig, DeliveryResult, RunBridgeDeps, SpoolEntry,
+  BridgeRunConfig, DeliveryResult, RunBridgeDeps,
 } from "./ports.ts";
 
 const COMPLETION_TOOL = "report_completion";
@@ -33,7 +32,7 @@ export async function runBridge(
   deps: RunBridgeDeps,
   stopRequested: Promise<string>,
 ): Promise<number> {
-  const { runId, sessionId, runToken, inputFile, workspace, sessionDir, agentBin, agentArgs, timings, routePolicy } = config;
+  const { runId, sessionId, workspace, sessionDir, agentArgs, timings, routePolicy } = config;
   const { spool, logs, log, echo, post, spawnAgent, terminalDelivered, readInput, gitFacts, childPids } = deps;
   const {
     backoffs, terminalRetrySeconds, emptySpoolPollMs, rpcCommandTimeoutMs,
@@ -183,7 +182,7 @@ export async function runBridge(
       ? `${routePolicy.initialPrompt}\n\n${renderPrompt(input)}`
       : renderPrompt(input);
 
-    const mapper = new EventMapper(handleEvent, eventCadenceSeconds);
+    const mapper = new EventMapper(handleEvent);
 
     function handleEvent(entry: { id: string; route: string; body: { type: string; payload: Record<string, unknown>; eventId: string; occurredAt: string } }): void {
       const { type, payload } = entry.body;

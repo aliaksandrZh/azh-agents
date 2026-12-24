@@ -1,21 +1,4 @@
-import { communicationTools, type CatalogField, type CatalogTool, type ToolCatalog } from "../tools/catalog.ts";
-
-export const TOOLS: Readonly<Record<string, CatalogTool & { name: string }>> = Object.freeze(
-  Object.fromEntries(communicationTools().map(([name, spec]) => [name, { ...spec, name }])),
-);
-
-export const VOCABULARY: ReadonlySet<string> = Object.freeze(new Set(Object.keys(TOOLS)));
-
-export const ESCALATION_TOOLS: ReadonlySet<string> = Object.freeze(
-  new Set(communicationTools().filter(([, spec]) => spec.kind === "escalation").map(([name]) => name)),
-);
-
-export const isCommunicationTool = (name: string): boolean => name in TOOLS;
-
-/** Tools from any catalog (default, merged or extension) that mark themselves escalation. */
-export function escalationToolNames(catalog: ToolCatalog): ReadonlySet<string> {
-  return new Set(Object.entries(catalog.tools).filter(([, spec]) => spec.kind === "escalation").map(([name]) => name));
-}
+import type { CatalogField, CatalogTool } from "../tools/catalog.ts";
 
 /** The delivery tools whose validity additionally depends on workspace git state — the
  * argument-free guard refinement attaches to these only. */

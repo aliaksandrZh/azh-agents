@@ -36,12 +36,10 @@ export class EventMapper {
   readonly argsByCallId = new Map<string, unknown>();
 
   private readonly emit: EmitEvent;
-  private readonly eventCadenceSeconds: number;
   private sequence = 0;
 
-  constructor(emit: EmitEvent, eventCadenceSeconds = 5) {
+  constructor(emit: EmitEvent) {
     this.emit = emit;
-    this.eventCadenceSeconds = eventCadenceSeconds;
   }
 
   nextEventId(prefix = "evt"): string {

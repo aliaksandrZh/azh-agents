@@ -18,8 +18,6 @@ function manifestFile(dir: string, tools: string[]): string {
   return path;
 }
 
-const initialize = (manifestPath: string) =>
-  rpc(manifestPath, [{ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }]);
 const listRequest = { jsonrpc: "2.0", id: 2, method: "tools/list" };
 const call = (name: string, args: unknown) => ({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name, arguments: args } });
 
