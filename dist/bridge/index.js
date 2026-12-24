@@ -1,0 +1,15 @@
+export { EventMapper, isSuccessfulToolEnd, normalizeToolName } from "./event-mapper.js";
+export { RpcCorrelator, RpcCommandError, promptDisposition } from "./rpc-correlator.js";
+export { completionNudgePrompt, renderPrompt } from "./prompt.js";
+export { completedTerminal, cancelledTerminal, failureTerminal } from "./terminals.js";
+export { buildGracefulStopSequence } from "./stop.js";
+export { openSpool } from "./spool.js";
+export { openLogs, LogTrio } from "./logs.js";
+export { EnvError, requiredEnv, requiredInt, requiredIntList, clampSeconds } from "./env.js";
+export { createCallbackPoster } from "./http-callbacks.js";
+export { createAgentSpawner } from "./agent-process.js";
+export { parseBridgeConfig, terminalMarkerPath } from "./config.js";
+export { resolveRoutePolicy } from "./route-policy.js";
+export { runBridge } from "./run-bridge.js";
+export { listChildPids } from "./child-processes.js";
+export { gitFacts, execGit } from "./git-commands.js";

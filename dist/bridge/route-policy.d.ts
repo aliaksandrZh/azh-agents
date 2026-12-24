@@ -1,0 +1,20 @@
+export interface RoutePolicy {
+    forwardEvents: Set<string>;
+    routeTools: Set<string>;
+    initialPrompt: string;
+}
+export interface AgentManifest {
+    forward_progress_events?: unknown;
+    tools?: unknown;
+    initial_prompt?: unknown;
+    [key: string]: unknown;
+}
+/**
+ * The bridge's two startup knobs from the agent profile manifest:
+ * `forward_progress_events` — the route-`events` forward allow-list (empty/missing/invalid
+ * forwards nothing), and `tools` — the route-`tool` wire intersected with the communication
+ * vocabulary of the tool catalog. `initial_prompt` is the profile's boot-instructions file,
+ * sent as the head of the ONE task prompt; absent/empty/unreadable → the pointers-only
+ * prompt goes out unchanged. An unreadable boot file warns and continues.
+ */
+export declare function resolveRoutePolicy(manifest: AgentManifest | null, readBootFile: (path: string) => string, warn: (line: string) => void): RoutePolicy;

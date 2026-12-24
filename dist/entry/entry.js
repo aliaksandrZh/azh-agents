@@ -1,0 +1,147 @@
+export const CLONE_MODES = ["none", "plain", "branch-continue", "pinned-review"];
+export class EntryError extends Error {
+    exitCode;
+    constructor(message, exitCode) {
+        super(message);
+        this.exitCode = exitCode;
+        this.name = "EntryError";
+    }
+}
+export class UnknownCloneModeError extends EntryError {
+    constructor(cloneMode, manifestPath) {
+        super(`agent-entry: unknown clone_mode '${cloneMode}' in ${manifestPath}`, 78);
+        this.name = "UnknownCloneModeError";
+    }
+}
+export class WorkspaceReuseError extends EntryError {
+    constructor() {
+        super("agent-entry: /workspace not empty — refusing to reuse a workspace for a review", 70);
+        this.name = "WorkspaceReuseError";
+    }
+}
+export class ReviewSourceUnavailableError extends EntryError {
+    constructor(detail) {
+        super(`agent-entry: review_source_unavailable: ${detail}`, 75);
+        this.name = "ReviewSourceUnavailableError";
+    }
+}
+/**
+ * The clone prelude "token → clone → scrub" policy, parameterized by the agent manifest's
+ * clone_mode. The token lives ONLY in the host-managed secret file — never in env vars, git
+ * config, or image layers. Fork code is untrusted: nothing from the checkout is executed.
+ */
+export function prepareWorkspace(deps) {
+    const { env, cloneMode, git, log, workspace } = deps;
+    if (cloneMode === "none")
+        return { kind: "passthrough" };
+    if (cloneMode === "pinned-review") {
+        preparePinnedReview(deps);
+        return { kind: "prepared" };
+    }
+    const repo = env.GIT_CLONE_REPO;
+    if (repo) {
+        if (!deps.isWorkspaceEmpty()) {
+            log("agent-entry: /workspace not empty — keeping the existing workspace (retry reuse)\n");
+            return { kind: "prepared" };
+        }
+        if (!deps.token)
+            throw new EntryError("agent-entry: GIT_CLONE_TOKEN_FILE is required and must hold a token — refusing to run without the repository clone", 1);
+        const cloneUrl = `https://x-access-token:${deps.token}@github.com/${repo}.git`;
+        if (cloneMode === "branch-continue") {
+            const branch = env.GIT_CLONE_BRANCH;
+            if (!branch)
+                throw new EntryError("agent-entry: GIT_CLONE_BRANCH is required (branch-continue)", 1);
+            try {
+                git(["clone", "--branch", branch, cloneUrl, workspace], { env: { GIT_TERMINAL_PROMPT: "0" } });
+            }
+            catch {
+                throw new EntryError(`agent-entry: fix_branch_unavailable: branch ${branch} cannot be cloned from ${repo}`, 75);
+            }
+            log(`agent-entry: cloned ${repo} branch ${branch} into ${workspace}\n`);
+        }
+        else {
+            git(["clone", cloneUrl, workspace], { env: { GIT_TERMINAL_PROMPT: "0" } });
+            log(`agent-entry: cloned ${repo} into ${workspace}\n`);
+        }
+        git(["-C", workspace, "remote", "set-url", "origin", `https://github.com/${repo}.git`]);
+        if (cloneMode === "branch-continue") {
+            const authorName = env.GIT_AUTHOR_NAME;
+            const authorEmail = env.GIT_AUTHOR_EMAIL;
+            if (!authorName)
+                throw new EntryError("agent-entry: GIT_AUTHOR_NAME is required", 1);
+            if (!authorEmail)
+                throw new EntryError("agent-entry: GIT_AUTHOR_EMAIL is required", 1);
+            git(["-C", workspace, "config", "user.name", authorName]);
+            git(["-C", workspace, "config", "user.email", authorEmail]);
+            git(["-C", workspace, "config", "credential.helper", "/usr/local/bin/git-credential-pat-file"]);
+        }
+    }
+    return { kind: "prepared" };
+}
+function preparePinnedReview(deps) {
+    const { env, git, log, workspace } = deps;
+    const repo = env.GIT_CLONE_REPO;
+    if (!repo)
+        return;
+    if (!deps.isWorkspaceEmpty())
+        throw new WorkspaceReuseError();
+    if (!deps.token)
+        throw new EntryError("agent-entry: GIT_CLONE_TOKEN_FILE is required and must hold a token — refusing to clone", 1);
+    const headSha = env.REVIEW_HEAD_SHA;
+    if (!headSha)
+        throw new EntryError("agent-entry: REVIEW_HEAD_SHA is required (the pinned review head)", 1);
+    const defaultBranch = env.GIT_DEFAULT_BRANCH;
+    if (!defaultBranch)
+        throw new EntryError("agent-entry: GIT_DEFAULT_BRANCH is required — the reviewer derives the review base itself via merge-base", 1);
+    const token = deps.token;
+    git(["clone", "--no-checkout", `https://x-access-token:${token}@github.com/${repo}.git`, workspace], { env: { GIT_TERMINAL_PROMPT: "0" } });
+    git(["-C", workspace, "remote", "set-url", "origin", `https://github.com/${repo}.git`]);
+    const prNumber = env.REVIEW_PR_NUMBER;
+    const fetchEnv = { GIT_TERMINAL_PROMPT: "0" };
+    let fetched = false;
+    if (prNumber) {
+        try {
+            git(["-C", workspace, "fetch", "--quiet", "origin", `refs/pull/${prNumber}/head:refs/review/head`], { env: fetchEnv });
+            fetched = true;
+        }
+        catch { /* fall through to the raw SHA fetch */ }
+    }
+    if (!fetched) {
+        try {
+            git(["-C", workspace, "fetch", "--quiet", "origin", headSha], { env: fetchEnv });
+        }
+        catch {
+            throw new ReviewSourceUnavailableError(`cannot fetch PR #${prNumber ?? "?"} head ${headSha}`);
+        }
+    }
+    try {
+        git(["-C", workspace, "cat-file", "-e", `${headSha}^{commit}`]);
+    }
+    catch {
+        throw new ReviewSourceUnavailableError(`pinned head ${headSha} is not present after fetch`);
+    }
+    let reviewBase;
+    try {
+        reviewBase = git(["-C", workspace, "merge-base", `origin/${defaultBranch}`, headSha]).trim();
+    }
+    catch {
+        throw new ReviewSourceUnavailableError(`cannot derive the review base: merge-base origin/${defaultBranch} ${headSha}`);
+    }
+    try {
+        git(["-C", workspace, "cat-file", "-e", `${reviewBase}^{commit}`]);
+    }
+    catch {
+        throw new ReviewSourceUnavailableError(`derived review base ${reviewBase} is not present`);
+    }
+    git(["-C", workspace, "-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", headSha]);
+    let diff;
+    try {
+        diff = git(["-C", workspace, "diff", "--no-color", `${reviewBase}..${headSha}`]);
+    }
+    catch {
+        throw new ReviewSourceUnavailableError(`cannot form diff ${reviewBase}..${headSha}`);
+    }
+    deps.writeReviewDiff(diff);
+    deps.makeReadOnly(workspace);
+    log(`agent-entry: checked out ${headSha} (base ${reviewBase}) for ${repo}\n`);
+}
