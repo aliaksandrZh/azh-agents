@@ -30,6 +30,10 @@ pnpm add @aliaksandrzh/azh-agents
 | Stub agent | `azh-agents-stub` | The pi-RPC-shaped fake agent (scenario levers: `succeed`, `no_completion`, `escalate`, `bad_payload`, `fail`, `hang`, `never_start`, `permission_denied`, `mcp_failed`, `worker_loop`). |
 | Container entry | `azh-agents-entry` | The clone prelude "token → clone → scrub", parameterized by the profile manifest's `clone_mode` (`none`, `plain`, `branch-continue`, `pinned-review`). |
 
+The worker-repository integration guide — starting, stopping and communicating with the
+agents (run tree, env contract, the `/events` callback surface, the completion mandate,
+stub levers) — lives in [`docs/worker-integration.md`](docs/worker-integration.md).
+
 ## Agent profiles
 
 The `AGENTS` registry is the single source of the agent profiles. Each profile is the
