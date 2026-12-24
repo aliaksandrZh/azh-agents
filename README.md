@@ -1,0 +1,194 @@
+# azh-agents
+
+The shared TypeScript runtime for Pi coding agents: the Runtime Bridge, the communication
+MCP server, the stub RPC agent, the container clone-prelude entry, and the agent
+definition loader + provisioner. The package ships NO agents — agents are defined outside
+it (see [`docs/adr/0001-external-agent-definitions.md`](docs/adr/0001-external-agent-definitions.md))
+and consumed as a package by the workers (`ai-worker-02`).
+
+Requires Node.js 26 or newer.
+
+## Install
+
+The package publishes to GitHub Packages under the `@aliaksandrzh` scope. Configure the
+registry once (copy `.npmrc.example` to `.npmrc` and set your token):
+
+```sh
+cp .npmrc.example .npmrc
+```
+
+```sh
+pnpm add @aliaksandrzh/azh-agents
+```
+
+## What ships in the package
+
+| Component | Bin | Purpose |
+|---|---|---|
+| Runtime Bridge | `azh-agents-bridge` | Supervises the agent (real Pi in `--mode rpc` or the stub) inside the agent container, maps the RPC event stream to RunEvents, spools every callback durably before sending, delivers to the worker's `/events` endpoint, owns the completion mandate and the stop sequence. |
+| Communication MCP server | `azh-agents-mcp` | Exposes ONLY the agent manifest's communication tools (intersection with the merged tool catalog) over MCP stdio; validates payloads against the catalog field rows, answers with hints. |
+| Stub agent | `azh-agents-stub` | The pi-RPC-shaped fake agent (scenario levers: `succeed`, `no_completion`, `escalate`, `bad_payload`, `fail`, `hang`, `never_start`, `permission_denied`, `mcp_failed`, `worker_loop`). |
+| Container entry | `azh-agents-entry` | The clone prelude "token → clone → scrub", parameterized by the profile manifest's `clone_mode` (`none`, `plain`, `branch-continue`, `pinned-review`). |
+
+The worker-repository integration guide — starting, stopping and communicating with the
+agents (run tree, env contract, the `/events` callback surface, the completion mandate,
+stub levers) — lives in [`docs/worker-integration.md`](docs/worker-integration.md).
+
+## Agent definitions
+
+There is no agent registry: an agent is a **definition directory** owned by the consumer,
+one subdirectory per agent:
+
+```text
+agent-definitions/
+└── azh-worker/
+    ├── agent.json          # manifest: clone mode, tools, forward allow-list, resources
+    ├── tool-catalog.json   # optional: NEW communication tools (conflicts rejected)
+    ├── credentials.json    # optional: credential bindings — pointers only, never values
+    ├── APPEND_SYSTEM.md    # boot prompt, settings.json, models.json
+    └── skills/
+```
+
+```ts
+import { materializeAgentProfile } from "@aliaksandrzh/azh-agents";
+
+// writes agent.json, tools-catalog.json, credentials.json (when any), assets, mcp.json
+materializeAgentProfile("azh-worker", "/opt/pi-agent/profile", {
+  definitionsDir: "./agent-definitions",
+  mcpBundlePath: "/opt/agent-runtime/dist/mcp/cli.js",
+});
+```
+
+`materializeAgentProfile` replaces the target directory's content and validates the whole
+definition with `azh-ts-toolkit` (no zod) — an invalid definition fails closed before any
+build. A `tool-catalog.json` extension may add tools; the merged catalog is materialized
+beside `agent.json` and the MCP server and bridge route policy load it file-first.
+
+## Provisioning an agent image
+
+The provisioner copies the built runtime (`dist/`, `node_modules/`) into the build
+context, so run `pnpm build` first (CI does it before integration tests).
+
+```ts
+import { createDockerClient } from "azh-ts-docker";
+import { provisionAgentImage, dockerImageBuilder } from "@aliaksandrzh/azh-agents/provision";
+
+const imageId = await provisionAgentImage(dockerImageBuilder(createDockerClient({ mode: "cli" })), {
+  name: "azh-worker",
+  definitionsDir: "./agent-definitions",
+  tag: "azh-worker:local",
+  nodeImage: "node:26-slim",
+  piVersion: "1.6.0",
+  hooks: {
+    onValidated: (definition) => { /* inspect or reject */ },
+    onProvisionCredentials: (context, bindings) => { /* bake non-secret pointers only */ },
+    onContext: (context) => { /* amend the build context */ },
+  },
+});
+```
+
+No tokens ever enter the image: the build runs no package install, and credential values
+reach the container at runtime through mounts/env, guided by the definition's bindings
+(the entry exports the pointers from the materialized `credentials.json`).
+
+## Runtime Bridge
+
+The bridge is a long-running process composed from a strict env contract (the worker
+injects `PI_*` per-run pointers, `BRIDGE_*` timings, and the agent binary). It fails
+loudly (exit 4) when a required value is missing.
+
+```sh
+azh-agents-bridge
+```
+
+Library consumers can run the orchestration directly against injected ports instead of
+the container env:
+
+```ts
+import { runBridge } from "@aliaksandrzh/azh-agents/bridge";
+
+const exitCode = await runBridge(config, deps, stopRequested);
+```
+
+The bridge's contracts:
+
+- Every callback is spooled to the durable per-Run spool BEFORE its first send; delivery
+  completes only on the worker's `/events` persistence acknowledgement (2xx); a delivered
+  terminal writes `.terminal-delivered`.
+- Each observed, error-free call of a manifest-listed communication tool becomes exactly
+  one `tool` route callback with the deterministic eventId `<runId>-tool-<callId>`;
+  `report_completion` is terminal-only, never a `tool` callback.
+- `forward_progress_events` (the profile manifest) gates route `events` at the send
+  boundary; routes `tool`/`completed`/`failed`/`cancelled` always pass.
+- After every `agent_settled` the completion mandate verifies the observed
+  `report_completion`; a settle without it is nudged back into the same RPC session at
+  most `PI_COMPLETION_NUDGES` times, then fails the run with `outcome_missing`. A
+  permission-denied completion fails immediately with `required_permission_denied`.
+- SIGTERM (the container stop) owns the terminal: clear_queue → abort/abort_bash → settle
+  wait → stdin close → SIGTERM → SIGKILL → child-tree verification → the terminal
+  `cancelled` callback.
+- The MCP status probe runs before the task prompt; a failed server fails the run with
+  `mcp_unavailable` carrying pi's full `/mcp` status.
+
+## Communication MCP server
+
+```sh
+node dist/mcp/cli.js /path/to/agent.json
+```
+
+Only manifest tools inside the communication vocabulary register. An invalid payload is
+answered with a JSON-RPC error naming the offending field. With `CC_COMPLETION_GUARD` set
+to the workspace path, the delivery tools additionally verify the workspace git state
+(the agent branch exists, is not the default branch, and is pushed to origin) before a
+call reaches the Orchestrator.
+
+## Container entry
+
+```sh
+azh-agents-entry <command...>
+```
+
+The clone prelude reads `clone_mode` from `/opt/pi-agent/profile/agent.json`:
+
+- `none` — no clone prelude at all (the stub: proves the pipeline without credentials)
+- `plain` — clone the repository's default branch (planner)
+- `branch-continue` — clone `GIT_CLONE_BRANCH` (coder), plus the commit identity and the
+  push credential helper
+- `pinned-review` — read-only pinned review checkout: clone `--no-checkout`, fetch the
+  pinned head (`refs/pull/<n>/head` fallback), verify the pinned SHA, derive the review
+  base locally via merge-base, write `.review/diff.patch`, then make the tree read-only
+
+The token travels only through the host-managed file at `GIT_CLONE_TOKEN_FILE`; it is
+scrubbed from every remote URL after cloning and never enters env vars, git config, or
+image layers.
+
+## Container images
+
+`docker/` holds the image pieces:
+
+- `docker/agent.Dockerfile` — the ONE parameterized agent image (Node + pinned Pi + the
+  package's bins + the materialized profile). Built by the provisioner; it runs no
+  package install, so no registry token is needed and none can leak into a layer.
+- `docker/helpers/` — the git/gh credential helpers that read the mounted token file per
+  call (never a remote URL, never persisted config, never a long-lived env var).
+
+## Development
+
+```sh
+pnpm install
+pnpm typecheck
+pnpm test:unit
+pnpm test:integration
+pnpm build
+```
+
+The unit suite is pure (temp directories and fakes only). The integration suite spawns
+real processes: the bridge end-to-end against the stub and a fake worker `/events`
+endpoint, the MCP server over stdio with real git workspaces, the stub's scenario levers,
+and the entry's clone modes against real local git remotes. It runs in CI on every push.
+
+## Publishing
+
+Publishing is tag-driven: push a `v*` tag matching the package version
+(`v0.0.1` for version `0.0.1`) and the publish workflow verifies, tests, builds and
+publishes to GitHub Packages.
