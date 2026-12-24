@@ -1,11 +1,13 @@
-import type { z } from "zod";
-import { jsonSchema, zodSchema, hint, TOOLS, VOCABULARY } from "./schemas.ts";
+import { jsonSchema, argumentValidator, hint, type ArgumentIssue } from "./schemas.ts";
+import { TOOLS_CATALOG, type CatalogTool, type ToolCatalog } from "../tools/catalog.ts";
 
 export interface RegisteredTool {
   name: string;
+  kind: CatalogTool["kind"];
   description: string;
   inputSchema: ReturnType<typeof jsonSchema>;
-  schema: z.ZodTypeAny;
+  /** Returns argument issues; empty means the call is valid. */
+  validate: (args: unknown) => ArgumentIssue[];
 }
 
 export type GitRunner = (args: string[], options?: { cwd?: string }) => string;
@@ -38,28 +40,31 @@ export function workspaceGuard(workspace: string, defaultBranch: string | undefi
   };
 }
 
-export function registerTools(manifest: unknown, guard?: () => string | null): Map<string, RegisteredTool> {
+export function registerTools(
+  manifest: unknown,
+  guard?: () => string | null,
+  catalog: ToolCatalog = TOOLS_CATALOG,
+): Map<string, RegisteredTool> {
   const listed = (manifest as { tools?: unknown } | null)?.tools;
   if (!Array.isArray(listed) || listed.some((t) => typeof t !== "string"))
     throw new Error("agent.json: 'tools' must be an array of tool names");
   const registered = new Map<string, RegisteredTool>();
   for (const name of listed as string[]) {
-    if (!VOCABULARY.has(name)) continue;
-    const spec = TOOLS[name]!;
+    const spec: CatalogTool | undefined = catalog.tools[name];
+    if (!spec) continue; // not a communication tool of this agent's catalog
     registered.set(name, {
       name,
+      kind: spec.kind,
       description: spec.description,
       inputSchema: jsonSchema(spec),
-      schema: zodSchema({ ...spec, name }, guard),
+      validate: argumentValidator(name, spec, guard),
     });
   }
   return registered;
 }
 
-export function describeIssue(toolName: string, zodError: z.ZodError): string {
-  const issue = zodError.issues[0]!;
-  const path = issue.path.length ? issue.path.join(".") : "(arguments)";
-  return `${toolName}: invalid '${path}' — ${issue.message}`;
+export function describeIssue(toolName: string, issue: ArgumentIssue): string {
+  return `${toolName}: invalid '${issue.path}' — ${issue.message}`;
 }
 
 interface JsonRpcResult {
@@ -84,15 +89,15 @@ export function handleMessage(
       };
     case "tools/list":
       return {
-        tools: [...registered.values()].map(({ schema: _schema, ...listed }) => listed),
+        tools: [...registered.values()].map(({ validate: _validate, ...listed }) => listed),
       };
     case "tools/call": {
       const tool = registered.get(message.params?.name as string);
       if (!tool)
         return { __error: [-32602, `tool '${(message.params?.name as string) ?? "(none)"}' is not registered for this agent`] };
-      const parsed = tool.schema.safeParse(message.params?.arguments ?? {});
-      if (!parsed.success) return { __error: [-32602, describeIssue(tool.name, parsed.error)] };
-      return { content: [{ type: "text", text: hint(tool.name) }] };
+      const issues = tool.validate(message.params?.arguments ?? {});
+      if (issues.length > 0) return { __error: [-32602, describeIssue(tool.name, issues[0]!)] };
+      return { content: [{ type: "text", text: hint(tool.name, tool.kind) }] };
     }
     default:
       return { __error: [-32601, `unknown method: ${(message.method as string) ?? "(none)"}`] };

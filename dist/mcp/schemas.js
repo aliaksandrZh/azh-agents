@@ -1,42 +1,92 @@
-import { z } from "zod";
 import { communicationTools } from "../tools/catalog.js";
 export const TOOLS = Object.freeze(Object.fromEntries(communicationTools().map(([name, spec]) => [name, { ...spec, name }])));
 export const VOCABULARY = Object.freeze(new Set(Object.keys(TOOLS)));
 export const ESCALATION_TOOLS = Object.freeze(new Set(communicationTools().filter(([, spec]) => spec.kind === "escalation").map(([name]) => name)));
 export const isCommunicationTool = (name) => name in TOOLS;
-const SCALARS = {
-    string: z.string(),
-    number: z.number(),
-};
-function zodField(field) {
-    if (field.type === "string[]")
-        return z.array(z.string());
-    if (field.type === "object[]") {
-        const shape = {};
-        for (const sub of field.fields ?? [])
-            shape[sub.name] = zodField(sub);
-        const item = z.strictObject(shape);
-        return field.required ? z.array(item) : z.array(item).optional();
-    }
-    const scalar = SCALARS[field.type];
-    return field.required ? scalar : scalar.optional();
+/** Tools from any catalog (default, merged or extension) that mark themselves escalation. */
+export function escalationToolNames(catalog) {
+    return new Set(Object.entries(catalog.tools).filter(([, spec]) => spec.kind === "escalation").map(([name]) => name));
 }
 /** The delivery tools whose validity additionally depends on workspace git state — the
  * argument-free guard refinement attaches to these only. */
 const GUARDED_TOOLS = Object.freeze(new Set(["report_completion", "report_pr_creation"]));
-export function zodSchema(toolSpec, guard) {
-    const shape = {};
-    for (const field of toolSpec.fields)
-        shape[field.name] = zodField(field);
-    const base = z.strictObject(shape);
-    if (guard && GUARDED_TOOLS.has(toolSpec.name ?? "")) {
-        return base.superRefine((_args, ctx) => {
+/**
+ * Validates MCP tool-call arguments directly against the catalog's field rows — the
+ * catalog is the single source of the argument shape, so no separate schema language
+ * is needed. Strict: unknown argument keys are rejected.
+ */
+export function validateArguments(toolSpec, args) {
+    const issues = [];
+    if (args === null || typeof args !== "object" || Array.isArray(args)) {
+        return [{ path: "(arguments)", message: "must be an object" }];
+    }
+    const record = args;
+    for (const field of toolSpec.fields) {
+        if (record[field.name] === undefined) {
+            if (field.required)
+                issues.push({ path: field.name, message: "is required" });
+            continue;
+        }
+        issues.push(...validateFieldValue(record[field.name], field, field.name));
+    }
+    for (const key of Object.keys(record)) {
+        if (!toolSpec.fields.some((field) => field.name === key)) {
+            issues.push({ path: key, message: "is not an accepted argument" });
+        }
+    }
+    return issues;
+}
+function validateFieldValue(value, field, path) {
+    if (field.type === "string") {
+        return typeof value === "string" ? [] : [{ path, message: "must be a string" }];
+    }
+    if (field.type === "number") {
+        return typeof value === "number" && Number.isFinite(value) ? [] : [{ path, message: "must be a number" }];
+    }
+    if (field.type === "string[]") {
+        if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string")) {
+            return [{ path, message: "must be an array of strings" }];
+        }
+        return [];
+    }
+    // object[]
+    if (!Array.isArray(value))
+        return [{ path, message: "must be an array of objects" }];
+    const subFields = field.fields ?? [];
+    const issues = [];
+    value.forEach((entry, index) => {
+        const itemPath = `${path}[${index}]`;
+        if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
+            issues.push({ path: itemPath, message: "must be an object" });
+            return;
+        }
+        const item = entry;
+        for (const sub of subFields) {
+            if (item[sub.name] === undefined) {
+                if (sub.required)
+                    issues.push({ path: `${itemPath}.${sub.name}`, message: "is required" });
+                continue;
+            }
+            issues.push(...validateFieldValue(item[sub.name], sub, `${itemPath}.${sub.name}`));
+        }
+        for (const key of Object.keys(item)) {
+            if (!subFields.some((sub) => sub.name === key)) {
+                issues.push({ path: `${itemPath}.${key}`, message: "is not an accepted field" });
+            }
+        }
+    });
+    return issues;
+}
+export function argumentValidator(toolName, toolSpec, guard) {
+    return (args) => {
+        const issues = validateArguments(toolSpec, args);
+        if (issues.length === 0 && guard && GUARDED_TOOLS.has(toolName)) {
             const problem = guard();
             if (problem)
-                ctx.addIssue({ code: "custom", path: ["workspace"], message: problem });
-        });
-    }
-    return base;
+                issues.push({ path: "workspace", message: problem });
+        }
+        return issues;
+    };
 }
 export function jsonSchema(toolSpec) {
     const properties = {};
@@ -55,7 +105,12 @@ export function jsonSchema(toolSpec) {
             }
             properties[field.name] = {
                 type: "array",
-                items: { type: "object", properties: itemProps, required: itemRequired, additionalProperties: false },
+                items: {
+                    type: "object",
+                    properties: itemProps,
+                    required: itemRequired,
+                    additionalProperties: false,
+                },
             };
         }
         else {
@@ -66,8 +121,8 @@ export function jsonSchema(toolSpec) {
     }
     return { type: "object", properties, required, additionalProperties: false };
 }
-export function hint(name) {
-    const kind = TOOLS[name].kind;
+/** Hint texts are kind-driven, so they cover extension tools from a merged catalog too. */
+export function hint(name, kind) {
     if (kind === "escalation")
         return (`Recorded: ${name}. The flow is PARKED until a user event resumes it as a NEW Run — ` +
             "you will get freshly assembled context then. You must still end THIS Run with report_completion.");

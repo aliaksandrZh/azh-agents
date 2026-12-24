@@ -4,6 +4,7 @@
   "type": "module",
   "files": [
     "dist",
+    "docker",
     "README.md"
   ],
   "repository": {
@@ -18,7 +19,8 @@
     "./bridge": "./dist/bridge/index.js",
     "./mcp": "./dist/mcp/index.js",
     "./stub": "./dist/stub/index.js",
-    "./entry": "./dist/entry/index.js"
+    "./entry": "./dist/entry/index.js",
+    "./provision": "./dist/provision/index.js"
   },
   "bin": {
     "azh-agents-bridge": "./dist/bridge/cli.js",
@@ -47,8 +49,8 @@
     "test:integration": "vitest run --config ./vitest.integration.config.ts"
   },
   "dependencies": {
-    "@aliaksandrzh/azh-ts-toolkit": "0.0.2",
-    "zod": "^3.24.0"
+    "@aliaksandrzh/azh-ts-docker": "0.0.2",
+    "@aliaksandrzh/azh-ts-toolkit": "0.0.2"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

@@ -1,2 +1,2 @@
-export { AGENTS, agentProfile, materializeAgentProfile, validateAgentProfile, } from "./agents/registry.ts";
-export type { AgentProfile, AgentProfileManifest } from "./agents/profile.ts";
+export { loadDefinition, materializeAgentProfile, type MaterializeOptions, } from "./agents/definitions.ts";
+export type { AgentProfile, AgentProfileManifest, CredentialBinding } from "./agents/profile.ts";

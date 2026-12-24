@@ -4,9 +4,12 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSy
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { EntryError, prepareWorkspace, type CloneMode, type GitRunner } from "./entry.ts";
+import { exportCredentialPointers } from "./credentials.ts";
 
 const MANIFEST_PATH = "/opt/pi-agent/profile/agent.json";
 const PROFILE_DIR = process.env.PI_CODING_AGENT_DIR || "/opt/pi-agent/profile";
+
+exportCredentialPointers(PROFILE_DIR, process.env as Record<string, string>, (line) => process.stderr.write(line));
 
 function readCloneMode(): CloneMode {
   try {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { registerTools, handleMessage, describeIssue, workspaceGuard } from "./server.ts";
-import { zodSchema, jsonSchema } from "./schemas.ts";
+import { argumentValidator, jsonSchema, type ArgumentIssue } from "./schemas.ts";
 
 const listRequest = { id: 2, method: "tools/list", params: null };
 const call = (name: string, args: unknown) => ({ id: 3, method: "tools/call", params: { name, arguments: args } });
@@ -18,7 +18,7 @@ describe("registerTools", () => {
     for (const tool of registered.values()) {
       expect(typeof tool.description).toBe("string");
       expect(tool.inputSchema.type).toBe("object");
-      expect("schema" in tool).toBe(true);
+      expect("validate" in tool).toBe(true);
     }
   });
 
@@ -39,10 +39,10 @@ describe("handleMessage", () => {
 
   it("tools/list returns the registered tools without internals", () => {
     const registered = tools(["report_progress"]);
-    const result = handleMessage(registered, listRequest) as { tools: { name: string; inputSchema: unknown; schema?: unknown }[] };
+    const result = handleMessage(registered, listRequest) as { tools: { name: string; inputSchema: unknown; validate?: unknown }[] };
     expect(result.tools.map((t) => t.name)).toEqual(["report_progress"]);
-    expect(result.tools[0]!.inputSchema).toEqual(jsonSchema({ ...TOOLS_SPEC.report_progress! }));
-    expect(result.tools[0]!.schema).toBeUndefined();
+    expect(result.tools[0]!.inputSchema).toEqual(jsonSchema(TOOLS_SPEC.report_progress));
+    expect(result.tools[0]!.validate).toBeUndefined();
   });
 
   it("a valid payload succeeds with the acknowledgment hint (report_progress)", () => {
@@ -94,10 +94,9 @@ const TOOLS_SPEC = {
 };
 
 describe("describeIssue", () => {
-  it("names the offending field of the first zod issue", () => {
-    const parsed = zodSchema({ ...TOOLS_SPEC.report_progress! }).safeParse({ note: "n" });
-    if (parsed.success) throw new Error("expected the parse to fail");
-    const message = describeIssue("report_progress", parsed.error);
+  it("names the offending field of the first argument issue", () => {
+    const issues: ArgumentIssue[] = argumentValidator("report_progress", TOOLS_SPEC.report_progress)({ note: "n" });
+    const message = describeIssue("report_progress", issues[0]!);
     expect(message).toMatch(/^report_progress: invalid/);
   });
 });

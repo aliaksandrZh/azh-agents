@@ -8,46 +8,55 @@ by failure.
 
 ## What the package gives the worker
 
-`@aliaksandrzh/azh-agents` ships five bins and a profile registry:
+`@aliaksandrzh/azh-agents` ships five bins and the definition loader + provisioner:
 
 | Bin | Role in the container |
 |---|---|
-| `azh-agents-entry` | The container ENTRYPOINT. Runs the clone prelude, then execs the agent process (the bridge). |
+| `azh-agents-entry` | The container ENTRYPOINT. Runs the clone prelude (including exporting the profile's credential pointers), then execs the agent process (the bridge). |
 | `azh-agents-bridge` | The container CMD. Supervises the agent (Pi in `--mode rpc`, or the stub), maps events, spools and delivers callbacks. |
 | `azh-agents-mcp` | The agent's communication MCP server (started BY the agent, not by the worker). |
-| `azh-agents-generate-mcpjson` | Emits a profile's `mcp.json` at image build. |
+| `azh-agents-generate-mcpjson` | Emits a profile's `mcp.json` at materialization. |
 | `azh-agents-stub` | The pi-RPC-shaped stub agent (scenario levers for testing the pipeline). |
 
-Library surface for the worker's TypeScript:
+**Agents are not in the package.** The worker owns a definitions directory — one
+subdirectory per agent holding `agent.json`, optional `tool-catalog.json` (new tools),
+optional `credentials.json` (credential bindings, pointers only), and the assets (boot
+prompt, `settings.json`, `models.json`, `skills/`). See
+[`docs/adr/0001-external-agent-definitions.md`](adr/0001-external-agent-definitions.md).
 
 ```ts
-import { AGENTS, materializeAgentProfile } from "@aliaksandrzh/azh-agents";
+import { materializeAgentProfile } from "@aliaksandrzh/azh-agents";
+import { provisionAgentImage, dockerImageBuilder } from "@aliaksandrzh/azh-agents/provision";
+import { createDockerClient } from "azh-ts-docker";
 
-Object.keys(AGENTS); // ["azh-worker", "stub"] — the selectable agent profiles
+const docker = createDockerClient({ mode: "cli" });
 
-materializeAgentProfile("azh-worker", profileDir); // agent.json + prompt + settings + skills + mcp.json
+// host/dev materialization (image-free): agent.json + tools-catalog.json +
+// credentials.json (when any) + prompt + settings + models + skills + mcp.json
+materializeAgentProfile("azh-worker", profileDir, { definitionsDir: "./agent-definitions" });
+
+// image provisioning: validate → materialize into a build context → hooks → build → id
+const imageId = await provisionAgentImage(dockerImageBuilder(docker), {
+  name: "azh-worker",
+  definitionsDir: "./agent-definitions",
+  tag: "azh-worker:local",
+  nodeImage: "node:26-slim",
+  piVersion: "1.6.0",
+});
 ```
-
-The worker selects an agent by profile NAME — passing `"azh-worker"` (or any future
-profile registered in `AGENTS`) as a parameter; the package materializes everything the
-agent needs from that name.
 
 ## Step 1 — assemble the image
 
-The base image (`docker/base.Dockerfile`) bakes Node, the pinned Pi, and the package's
-bins. Each profile is a slim layer over it:
+The provisioner builds the image from the agent's definition with the package's
+`docker/agent.Dockerfile` — the ONE parameterized agent image (Node + pinned Pi + the
+package's bins + the materialized profile). There are no per-agent Dockerfiles anymore:
+everything agent-specific comes from the definition, and the build runs no package
+install, so no registry token is needed and none can leak into a layer.
 
-```dockerfile
-FROM ${AGENT_BASE_IMAGE}
-RUN node --input-type=module -e \
-      "import { materializeAgentProfile } from '/opt/agent-runtime/dist/index.js'; \
-       materializeAgentProfile('azh-worker', '/opt/pi-agent/profile');"
-```
-
-The materialization produces `/opt/pi-agent/profile/` — `agent.json` (the manifest the
-entry and the bridge read), `APPEND_SYSTEM.md` (the boot prompt), `settings.json`,
-`models.json`, `skills/`, and the generated `mcp.json` pointing at the baked MCP server.
-Nothing else is needed: a new agent profile is data in the package, not image plumbing.
+Credential **values** never enter the image. The definition declares bindings
+(`{ name, env, target }`); the entry exports the pointers at container start from the
+materialized `credentials.json`, and the worker mounts the secret files at the declared
+targets when creating the run container.
 
 ## Step 2 — start a run
 

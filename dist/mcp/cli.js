@@ -3,7 +3,11 @@ import { createInterface } from "node:readline";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { handleMessage, registerTools, workspaceGuard } from "./server.js";
+import { readToolCatalogFile } from "../tools/catalog-file.js";
+import { TOOLS_CATALOG } from "../tools/catalog.js";
 import { execGit } from "../bridge/git-commands.js";
+import { join, dirname } from "node:path";
+import { existsSync } from "node:fs";
 function start() {
     const manifestPath = process.argv[2] ?? process.env.AGENT_MANIFEST;
     if (!manifestPath) {
@@ -15,7 +19,14 @@ function start() {
         const guard = process.env.CC_COMPLETION_GUARD
             ? workspaceGuard(process.env.CC_COMPLETION_GUARD, process.env.GIT_DEFAULT_BRANCH, execGit)
             : undefined;
-        registered = registerTools(JSON.parse(readFileSync(manifestPath, "utf8")), guard);
+        const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+        // The merged tool catalog sits beside agent.json in a materialized profile; a
+        // bare manifest (tests, tools) runs on the compiled default catalog.
+        const catalogPath = join(dirname(manifestPath), "tools-catalog.json");
+        const catalog = existsSync(catalogPath)
+            ? readToolCatalogFile(catalogPath, "tools-catalog.json")
+            : TOOLS_CATALOG;
+        registered = registerTools(manifest, guard, catalog);
     }
     catch (error) {
         console.error(`communication-channel: cannot load manifest ${manifestPath}: ${error.message}`);

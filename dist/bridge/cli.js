@@ -10,6 +10,7 @@ import { openLogs } from "./logs.js";
 import { openSpool } from "./spool.js";
 import { runBridge } from "./run-bridge.js";
 import { resolveRoutePolicy } from "./route-policy.js";
+import { readToolCatalogFile } from "../tools/catalog-file.js";
 import { listChildPids } from "./child-processes.js";
 import { execGit, gitFacts } from "./git-commands.js";
 const defaultAgentArgs = [fileURLToPath(new URL("../stub/cli.js", import.meta.url))];
@@ -40,7 +41,7 @@ function run() {
         onTerminalDelivered: () => writeFileSync(marker, `${new Date().toISOString()}\n`),
     });
     const manifest = readManifest();
-    config.routePolicy = resolveRoutePolicy(manifest, (path) => readFileSync(path, "utf8"), process.stderr.write.bind(process.stderr));
+    config.routePolicy = resolveRoutePolicy(manifest, (path) => readFileSync(path, "utf8"), process.stderr.write.bind(process.stderr), readMergedCatalog());
     log(`route-events forward allow-list: ${[...config.routePolicy.forwardEvents].join(", ") || "none"}\n`);
     const stopRequested = new Promise((resolve) => {
         process.once("SIGTERM", () => resolve("container stopped"));
@@ -70,6 +71,16 @@ function readManifest() {
     }
     catch {
         return null;
+    }
+}
+/** The profile's merged tool catalog, or undefined when absent (compiled default applies). */
+function readMergedCatalog() {
+    try {
+        const profileDir = process.env.PI_CODING_AGENT_DIR || "/opt/pi-agent/profile";
+        return readToolCatalogFile(join(profileDir, "tools-catalog.json"), "tools-catalog.json");
+    }
+    catch {
+        return undefined;
     }
 }
 run();

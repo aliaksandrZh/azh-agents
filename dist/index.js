@@ -1,1 +1,1 @@
-export { AGENTS, agentProfile, materializeAgentProfile, validateAgentProfile, } from "./agents/registry.js";
+export { loadDefinition, materializeAgentProfile, } from "./agents/definitions.js";

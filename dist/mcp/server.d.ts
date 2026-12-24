@@ -1,10 +1,12 @@
-import type { z } from "zod";
-import { jsonSchema } from "./schemas.ts";
+import { jsonSchema, type ArgumentIssue } from "./schemas.ts";
+import { type CatalogTool, type ToolCatalog } from "../tools/catalog.ts";
 export interface RegisteredTool {
     name: string;
+    kind: CatalogTool["kind"];
     description: string;
     inputSchema: ReturnType<typeof jsonSchema>;
-    schema: z.ZodTypeAny;
+    /** Returns argument issues; empty means the call is valid. */
+    validate: (args: unknown) => ArgumentIssue[];
 }
 export type GitRunner = (args: string[], options?: {
     cwd?: string;
@@ -18,8 +20,8 @@ export type GitRunner = (args: string[], options?: {
  * only the repository is checked.
  */
 export declare function workspaceGuard(workspace: string, defaultBranch: string | undefined, run: GitRunner): () => string | null;
-export declare function registerTools(manifest: unknown, guard?: () => string | null): Map<string, RegisteredTool>;
-export declare function describeIssue(toolName: string, zodError: z.ZodError): string;
+export declare function registerTools(manifest: unknown, guard?: () => string | null, catalog?: ToolCatalog): Map<string, RegisteredTool>;
+export declare function describeIssue(toolName: string, issue: ArgumentIssue): string;
 interface JsonRpcResult {
     [key: string]: unknown;
 }

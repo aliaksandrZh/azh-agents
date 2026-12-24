@@ -1,9 +1,10 @@
 # azh-agents
 
 The shared TypeScript runtime for Pi coding agents: the Runtime Bridge, the communication
-MCP server, the stub RPC agent, the container clone-prelude entry, and the agent profile
-registry (`AGENTS`). Consumed as a package by the workers (`ai-worker-02`) and built into
-the agent container images by the `docker/` directory.
+MCP server, the stub RPC agent, the container clone-prelude entry, and the agent
+definition loader + provisioner. The package ships NO agents — agents are defined outside
+it (see [`docs/adr/0001-external-agent-definitions.md`](docs/adr/0001-external-agent-definitions.md))
+and consumed as a package by the workers (`ai-worker-02`).
 
 Requires Node.js 26 or newer.
 
@@ -34,28 +35,59 @@ The worker-repository integration guide — starting, stopping and communicating
 agents (run tree, env contract, the `/events` callback surface, the completion mandate,
 stub levers) — lives in [`docs/worker-integration.md`](docs/worker-integration.md).
 
-## Agent profiles
+## Agent definitions
 
-The `AGENTS` registry is the single source of the agent profiles. Each profile is the
-manifest (clone mode, tools, forward allow-list, resources) plus its materializable assets
-(boot prompt, settings, models, skills). A new agent is a new data directory under
-`src/agents/` plus one registry entry.
+There is no agent registry: an agent is a **definition directory** owned by the consumer,
+one subdirectory per agent:
+
+```text
+agent-definitions/
+└── azh-worker/
+    ├── agent.json          # manifest: clone mode, tools, forward allow-list, resources
+    ├── tool-catalog.json   # optional: NEW communication tools (conflicts rejected)
+    ├── credentials.json    # optional: credential bindings — pointers only, never values
+    ├── APPEND_SYSTEM.md    # boot prompt, settings.json, models.json
+    └── skills/
+```
 
 ```ts
-import { AGENTS, materializeAgentProfile } from "@aliaksandrzh/azh-agents";
+import { materializeAgentProfile } from "@aliaksandrzh/azh-agents";
 
-Object.keys(AGENTS); // ["azh-worker", "stub"]
-
-// writes agent.json, APPEND_SYSTEM.md, settings.json, models.json, skills/, mcp.json
+// writes agent.json, tools-catalog.json, credentials.json (when any), assets, mcp.json
 materializeAgentProfile("azh-worker", "/opt/pi-agent/profile", {
+  definitionsDir: "./agent-definitions",
   mcpBundlePath: "/opt/agent-runtime/dist/mcp/cli.js",
 });
 ```
 
-`materializeAgentProfile` replaces the target directory's content and validates that the
-profile's tools are declared in the communication tool catalog — an invalid profile fails
-closed. The image builds call it (see `docker/stub.Dockerfile`, `docker/azh-worker.Dockerfile`);
-a worker passes the profile name as a parameter.
+`materializeAgentProfile` replaces the target directory's content and validates the whole
+definition with `azh-ts-toolkit` (no zod) — an invalid definition fails closed before any
+build. A `tool-catalog.json` extension may add tools; the merged catalog is materialized
+beside `agent.json` and the MCP server and bridge route policy load it file-first.
+
+## Provisioning an agent image
+
+```ts
+import { createDockerClient } from "azh-ts-docker";
+import { provisionAgentImage, dockerImageBuilder } from "@aliaksandrzh/azh-agents/provision";
+
+const imageId = await provisionAgentImage(dockerImageBuilder(createDockerClient({ mode: "cli" })), {
+  name: "azh-worker",
+  definitionsDir: "./agent-definitions",
+  tag: "azh-worker:local",
+  nodeImage: "node:26-slim",
+  piVersion: "1.6.0",
+  hooks: {
+    onValidated: (definition) => { /* inspect or reject */ },
+    onProvisionCredentials: (context, bindings) => { /* bake non-secret pointers only */ },
+    onContext: (context) => { /* amend the build context */ },
+  },
+});
+```
+
+No tokens ever enter the image: the build runs no package install, and credential values
+reach the container at runtime through mounts/env, guided by the definition's bindings
+(the entry exports the pointers from the materialized `credentials.json`).
 
 ## Runtime Bridge
 
@@ -130,13 +162,11 @@ image layers.
 
 ## Container images
 
-`docker/` builds the images:
+`docker/` holds the image pieces:
 
-- `docker/base.Dockerfile` — the shared agent runtime base (Node + pinned Pi + the
-  package's bins). The build needs a GitHub Packages read token as a build secret:
-  `docker build --secret id=npm_token,src=<token-file> ...`
-- `docker/stub.Dockerfile`, `docker/azh-worker.Dockerfile` — slim profile layers whose
-  delta is data materialized from the `AGENTS` registry.
+- `docker/agent.Dockerfile` — the ONE parameterized agent image (Node + pinned Pi + the
+  package's bins + the materialized profile). Built by the provisioner; it runs no
+  package install, so no registry token is needed and none can leak into a layer.
 - `docker/helpers/` — the git/gh credential helpers that read the mounted token file per
   call (never a remote URL, never persisted config, never a long-lived env var).
 

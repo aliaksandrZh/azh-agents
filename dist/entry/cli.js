@@ -4,8 +4,10 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSy
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { EntryError, prepareWorkspace } from "./entry.js";
+import { exportCredentialPointers } from "./credentials.js";
 const MANIFEST_PATH = "/opt/pi-agent/profile/agent.json";
 const PROFILE_DIR = process.env.PI_CODING_AGENT_DIR || "/opt/pi-agent/profile";
+exportCredentialPointers(PROFILE_DIR, process.env, (line) => process.stderr.write(line));
 function readCloneMode() {
     try {
         const manifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
