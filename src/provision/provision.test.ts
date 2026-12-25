@@ -78,6 +78,12 @@ describe("provisionAgentImage", () => {
     expect(builder.builds[0]!.buildArgs).toEqual({});
   });
 
+  it("passes build args through verbatim when provided", async () => {
+    const builder = fakeBuilder({ "azh-worker:test": "sha256:abc" });
+    await provisionAgentImage(builder, { ...baseOptions, buildArgs: { NODE_IMAGE: "node:27-slim" } });
+    expect(builder.builds[0]!.buildArgs).toEqual({ NODE_IMAGE: "node:27-slim" });
+  });
+
   it("fails with a named error when the image is missing after the build", async () => {
     const error = await provisionAgentImage(fakeBuilder(), baseOptions)
       .then(() => null, (e: Error) => e);
