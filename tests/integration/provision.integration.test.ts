@@ -2,22 +2,23 @@ import { afterAll, describe, expect, it } from "vitest";
 import { createDockerClient, type DockerClient } from "@aliaksandrzh/azh-ts-docker";
 import { provisionAgentImage } from "../../src/provision/provision.ts";
 import { dockerImageBuilder } from "../../src/provision/docker.ts";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
 const DEFINITIONS = join(import.meta.dirname, "..", "fixtures", "definitions");
 const TAG = "azh-worker:provision-integration";
+const PI_SMOKE = join(import.meta.dirname, "pi-smoke.cjs");
 
 describe("provisionAgentImage integration (real Docker daemon)", () => {
   let docker: DockerClient;
   let imageId: string | null = null;
 
   it("builds the azh-worker image from its definition and returns the image id", async () => {
-    docker = createDockerClient({ mode: "cli", executable: "docker" });
+    docker = createDockerClient({ mode: "http" });
     imageId = await provisionAgentImage(dockerImageBuilder(docker), {
       name: "azh-worker",
       definitionsDir: DEFINITIONS,
       tag: TAG,
-      buildArgs: { NODE_IMAGE: "node:26-slim", PI_VERSION: "1.6.0" },
     });
     expect(imageId).toMatch(/^sha256:[0-9a-f]{64}$/);
   }, 900_000);
@@ -28,6 +29,17 @@ describe("provisionAgentImage integration (real Docker daemon)", () => {
     expect(images).toHaveLength(1);
     expect(images[0]!.id).toBe(imageId);
   });
+
+  it("the real pi agent runs inside the built image with its profile at the pi default", () => {
+    const result = spawnSync(
+      "docker",
+      ["run", "--rm", "-v", `${PI_SMOKE}:/pi-smoke.cjs:ro`, "--entrypoint", "node", TAG, "/pi-smoke.cjs"],
+      { encoding: "utf8", timeout: 120_000 },
+    );
+    const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+    if (result.status !== 0) console.error(output);
+    expect(result.status, output).toBe(0);
+  }, 180_000);
 
   afterAll(async () => {
     if (imageId !== null) {

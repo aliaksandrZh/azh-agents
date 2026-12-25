@@ -31,6 +31,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      # The provisioner unit tests stage the real installed runtime, so dist must
+      # exist here (dist is gitignored — nothing committed to lean on).
+      - run: pnpm build
       - run: pnpm test:unit
 
   integration:

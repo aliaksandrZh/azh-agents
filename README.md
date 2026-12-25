@@ -165,11 +165,15 @@ image layers.
 
 ## Container images
 
-`docker/` holds the image pieces:
+Images are built in two layers:
 
-- `docker/agent.Dockerfile` — the ONE parameterized agent image (Node + pinned Pi + the
-  package's bins + the materialized profile). Built by the provisioner; it runs no
-  package install, so no registry token is needed and none can leak into a layer.
+- `docker/runtime.Dockerfile` — the runtime base (`agent-runtime:base`): Node, the pinned
+  Pi, the package's bundled dist and bins, the credential helpers, the entrypoint. Built
+  by the provisioner from the package root; it runs no package install, so no registry
+  token is needed and none can leak into a layer.
+- each agent definition's `Dockerfile` — the delta: `FROM ${AGENT_BASE_IMAGE}` (supplied
+  by the provisioner, agents never name the base) plus the materialized profile. Agent
+  authors copy the fixture's delta and add only what their agent needs.
 - `docker/helpers/` — the git/gh credential helpers that read the mounted token file per
   call (never a remote URL, never persisted config, never a long-lived env var).
 
