@@ -26,6 +26,7 @@ pnpm add @aliaksandrzh/azh-agents
 | Component | Bin | Purpose |
 |---|---|---|
 | Runtime Bridge | `azh-agents-bridge` | Supervises the agent (real Pi in `--mode rpc` or the stub) inside the agent container, maps the RPC event stream to RunEvents, spools every callback durably before sending, delivers to the worker's `/events` endpoint, owns the completion mandate and the stop sequence. |
+| Events Listener | — | The worker side of `/events`: an HTTP listener (`@aliaksandrzh/azh-agents/events-listener`) that receives the bridge's deliveries — `{ route, body }` with `x-run-token` — validates the wire shape, and hands each AgentEvent to the consumer's `authorize` and `onAgentEvent`. Serves deliveries concurrently, answers after the injected callbacks resolve, guarantees at-least-once in per-Run arrival order; dedup and effect ordering belong to the consumer. |
 | Communication MCP server | `azh-agents-mcp` | Exposes ONLY the agent manifest's communication tools (intersection with the merged tool catalog) over MCP stdio; validates payloads against the catalog field rows, answers with hints. |
 | Stub agent | `azh-agents-stub` | The pi-RPC-shaped fake agent (scenario levers: `succeed`, `no_completion`, `escalate`, `bad_payload`, `fail`, `hang`, `never_start`, `permission_denied`, `mcp_failed`, `worker_loop`). |
 | Container entry | `azh-agents-entry` | The clone prelude "token → clone → scrub", parameterized by the profile manifest's `clone_mode` (`none`, `plain`, `branch-continue`, `pinned-review`). |
