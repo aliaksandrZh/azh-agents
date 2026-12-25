@@ -1,7 +1,7 @@
-# The one parameterized agent image. The runtime (dist, node_modules, credential
-# helpers) comes from the build context the provisioner assembles; the profile comes
-# from the materialized Agent Definition. Everything agent-specific lives in the
-# definition — this file has no per-agent branches.
+# The one parameterized agent image. The runtime (bundled dist, credential helpers)
+# comes from the build context the provisioner assembles; the profile comes from the
+# materialized Agent Definition. Everything agent-specific lives in the definition —
+# this file has no per-agent branches.
 # No pnpm install runs here, so no npm token is needed and none can leak into a layer.
 ARG NODE_IMAGE
 FROM ${NODE_IMAGE}
@@ -17,7 +17,6 @@ RUN apt-get update \
     && npm cache clean --force
 
 COPY dist /opt/agent-runtime/dist
-COPY node_modules /opt/agent-runtime/node_modules
 COPY package.json /opt/agent-runtime/package.json
 
 # tsc emits 0644 — the image is the consumer of the exec bit, so it sets it here,
