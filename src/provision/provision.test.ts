@@ -33,8 +33,6 @@ function fakeRuntimeRoot(): string {
   writeFileSync(join(root, "package.json"), JSON.stringify({ name: "fake-runtime" }));
   mkdirSync(join(root, "dist"), { recursive: true });
   writeFileSync(join(root, "dist", "index.js"), "");
-  mkdirSync(join(root, "node_modules"), { recursive: true });
-  writeFileSync(join(root, "node_modules", ".keep"), "");
   mkdirSync(join(root, "docker", "helpers"), { recursive: true });
   writeFileSync(join(root, "docker", "agent.Dockerfile"), "ARG NODE_IMAGE\nFROM ${NODE_IMAGE}\n");
   writeFileSync(join(root, "docker", "helpers", "gh-pat-file"), "#!/bin/sh\n");
