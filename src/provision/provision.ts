@@ -47,7 +47,7 @@ export interface ProvisionOptions {
   /** Extra docker build args, passed through verbatim. The Dockerfile owns its
    * defaults; only an explicit override needs to travel here. */
   buildArgs?: Record<string, string>;
-  /** Where the runtime assets come from: dist/, node_modules/, package.json and
+  /** Where the runtime assets come from: the bundled dist/, package.json and
    * docker/ (agent.Dockerfile + credential helpers). Defaults to the package root;
    * tests inject a fixture runtime so the unit lane needs no build. */
   runtimeRoot?: string;
@@ -102,11 +102,12 @@ function stagingContext(): BuildContext {
   };
 }
 
-/** Copies the built runtime (dist, node_modules, package.json, credential helpers)
- * into the context. No pnpm install runs inside the build, so no npm token is needed
- * — and none can leak: the image carries no registry credentials at all. */
+/** Copies the built runtime (bundled dist, package.json, credential helpers) into
+ * the context. The dist is self-contained, so no node_modules copy — and no pnpm
+ * install inside the build, so no npm token is needed and none can leak: the image
+ * carries no registry credentials at all. */
 function copyAgentRuntime(contextPath: string, runtimeRoot: string): void {
-  for (const entry of ["dist", "node_modules", "package.json"]) {
+  for (const entry of ["dist", "package.json"]) {
     cpSync(join(runtimeRoot, entry), join(contextPath, entry), { recursive: true });
   }
   cpSync(join(runtimeRoot, "docker", "helpers"), join(contextPath, "docker", "helpers"), { recursive: true });

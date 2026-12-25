@@ -3,3 +3,6 @@ packages: []
 minimumReleaseAgeExclude:
   - "@aliaksandrzh/azh-ts-toolkit@0.0.2"
   - "@aliaksandrzh/azh-ts-docker@0.0.2"
+
+allowBuilds:
+  esbuild: true
