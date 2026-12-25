@@ -27,8 +27,7 @@ LABEL pi.version="1.6.0"
 
 WORKDIR /workspace
 
-ENV PI_CODING_AGENT_DIR=/opt/pi-agent/profile \
-    PI_AGENT_BIN=pi \
+ENV PI_AGENT_BIN=pi \
     PI_AGENT_ARGS="--mode rpc" \
     PI_COMPLETION_NUDGES=2 \
     PI_HEARTBEAT_SECONDS=15 \

@@ -111,9 +111,11 @@ describe("provisionAgentImage", () => {
     await provisionAgentImage(builder, baseOptions);
 
     expect(builder.builds[1]!.dockerfileContent).toContain("FROM ${AGENT_BASE_IMAGE}");
+    expect(builder.builds[1]!.dockerfileContent).toContain("COPY profile/ /root/.pi/agent/");
     expect(builder.builds[1]!.dockerfileContent).not.toMatch(/pi-coding-agent|node:26-slim/);
     expect(builder.builds[0]!.dockerfileContent).toContain("pi-coding-agent@1.6.0");
     expect(builder.builds[0]!.dockerfileContent).toContain("FROM node:26-slim");
+    expect(builder.builds[0]!.dockerfileContent).not.toMatch(/profile/);
   });
 
   it("passes build args through to the agent build when provided", async () => {
