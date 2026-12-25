@@ -36,7 +36,7 @@ function fakeRuntimeRoot(): string {
   mkdirSync(join(root, "node_modules"), { recursive: true });
   writeFileSync(join(root, "node_modules", ".keep"), "");
   mkdirSync(join(root, "docker", "helpers"), { recursive: true });
-  writeFileSync(join(root, "docker", "agent.Dockerfile"), "FROM node:26-slim\n");
+  writeFileSync(join(root, "docker", "agent.Dockerfile"), "ARG NODE_IMAGE\nFROM ${NODE_IMAGE}\n");
   writeFileSync(join(root, "docker", "helpers", "gh-pat-file"), "#!/bin/sh\n");
   return root;
 }
@@ -121,7 +121,7 @@ describe("provisionAgentImage", () => {
     expect(state.manifest.name).toBe("azh-worker");
     expect(state.catalog.tools.report_completion).toBeDefined();
     expect(state.skill).toBe(true);
-    expect(state.dockerfile).toContain("FROM node:26-slim");
+    expect(state.dockerfile).toContain("FROM ${NODE_IMAGE}");
     expect(state.runtime).toBe(true);
     expect(state.helpers).toBe(true);
   });
