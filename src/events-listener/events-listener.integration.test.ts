@@ -5,7 +5,7 @@ import type { AgentEvent } from "./events-listener.type.ts";
 const runEventBody = {
   sessionId: "session-1",
   eventId: "event-1",
-  type: "started",
+  type: "agent_started",
   occurredAt: new Date().toISOString(),
   payload: { progress: 1 },
 };
