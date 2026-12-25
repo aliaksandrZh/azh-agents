@@ -17,8 +17,6 @@ describe("provisionAgentImage integration (real Docker daemon)", () => {
       name: "azh-worker",
       definitionsDir: DEFINITIONS,
       tag: TAG,
-      nodeImage: "node:26-slim",
-      piVersion: "1.6.0",
     });
     expect(imageId).toMatch(/^sha256:[0-9a-f]{64}$/);
   }, 900_000);

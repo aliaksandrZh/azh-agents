@@ -36,7 +36,7 @@ function fakeRuntimeRoot(): string {
   mkdirSync(join(root, "node_modules"), { recursive: true });
   writeFileSync(join(root, "node_modules", ".keep"), "");
   mkdirSync(join(root, "docker", "helpers"), { recursive: true });
-  writeFileSync(join(root, "docker", "agent.Dockerfile"), "ARG NODE_IMAGE\nFROM ${NODE_IMAGE}\n");
+  writeFileSync(join(root, "docker", "agent.Dockerfile"), "FROM node:26-slim\n");
   writeFileSync(join(root, "docker", "helpers", "gh-pat-file"), "#!/bin/sh\n");
   return root;
 }
@@ -45,8 +45,6 @@ const baseOptions: ProvisionOptions = {
   name: "azh-worker",
   definitionsDir: FIXTURES,
   tag: "azh-worker:test",
-  nodeImage: "node:26-slim",
-  piVersion: "1.6.0",
   runtimeRoot: fakeRuntimeRoot(),
 };
 
@@ -77,7 +75,7 @@ describe("provisionAgentImage", () => {
     expect(builder.builds).toHaveLength(1);
     expect(builder.builds[0]!.tag).toBe("azh-worker:test");
     expect(builder.builds[0]!.dockerfile).toBe("docker/agent.Dockerfile");
-    expect(builder.builds[0]!.buildArgs).toEqual({ NODE_IMAGE: "node:26-slim", PI_VERSION: "1.6.0" });
+    expect(builder.builds[0]!.buildArgs).toEqual({});
   });
 
   it("fails with a named error when the image is missing after the build", async () => {
@@ -117,7 +115,7 @@ describe("provisionAgentImage", () => {
     expect(state.manifest.name).toBe("azh-worker");
     expect(state.catalog.tools.report_completion).toBeDefined();
     expect(state.skill).toBe(true);
-    expect(state.dockerfile).toContain("FROM ${NODE_IMAGE}");
+    expect(state.dockerfile).toContain("FROM node:26-slim");
     expect(state.runtime).toBe(true);
     expect(state.helpers).toBe(true);
   });

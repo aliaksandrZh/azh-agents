@@ -1,19 +1,16 @@
-# The one parameterized agent image. The runtime (dist, node_modules, credential
-# helpers) comes from the build context the provisioner assembles; the profile comes
-# from the materialized Agent Definition. Everything agent-specific lives in the
-# definition — this file has no per-agent branches.
+# The one agent image. The runtime (dist, node_modules, credential helpers) comes
+# from the build context the provisioner assembles; the profile comes from the
+# materialized Agent Definition. Everything agent-specific lives in the definition —
+# this file has no per-agent branches, and the base image and pi version are pinned
+# here, not passed in.
 # No pnpm install runs here, so no npm token is needed and none can leak into a layer.
-ARG NODE_IMAGE
+ARG NODE_IMAGE=node:26-slim
 FROM ${NODE_IMAGE}
-ARG NODE_IMAGE
-ARG PI_VERSION
-
-RUN test -n "$PI_VERSION" || { echo "PI_VERSION build arg required" >&2; exit 1; }
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends bash ca-certificates git ripgrep python3 python3-pip python3-venv \
     && rm -rf /var/lib/apt/lists/* \
-    && npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}" \
+    && npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@1.6.0" \
     && npm cache clean --force
 
 COPY dist /opt/agent-runtime/dist
@@ -37,7 +34,7 @@ RUN chmod +x /usr/local/bin/git-credential-pat-file /usr/local/bin/gh
 # (pointers only — values are runtime-mounted secrets), settings, models, skills.
 COPY profile/ /opt/pi-agent/profile/
 
-LABEL pi.version="${PI_VERSION}"
+LABEL pi.version="1.6.0"
 
 WORKDIR /workspace
 
