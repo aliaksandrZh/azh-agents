@@ -39,26 +39,10 @@ function fakeBuilder(imageIds: Record<string, string> = {}): ImageBuilder & { bu
   };
 }
 
-/** A minimal fake runtime root — the unit lane must not depend on a real build. */
-function fakeRuntimeRoot(): string {
-  const root = mkdtempSync(join(tmpdir(), "provision-runtime-"));
-  writeFileSync(join(root, "package.json"), JSON.stringify({ name: "fake-runtime" }));
-  mkdirSync(join(root, "dist"), { recursive: true });
-  writeFileSync(join(root, "dist", "index.js"), "");
-  mkdirSync(join(root, "docker", "helpers"), { recursive: true });
-  writeFileSync(
-    join(root, "docker", "runtime.Dockerfile"),
-    "FROM node:26-slim\nRUN npm install -g --ignore-scripts \"@earendil-works/pi-coding-agent@1.6.0\"\n",
-  );
-  writeFileSync(join(root, "docker", "helpers", "gh-pat-file"), "#!/bin/sh\n");
-  return root;
-}
-
 const baseOptions: ProvisionOptions = {
   name: "azh-worker",
   definitionsDir: FIXTURES,
   tag: "azh-worker:test",
-  runtimeRoot: fakeRuntimeRoot(),
 };
 
 /** The staging contexts are transient, so evidence must be gathered at build time. */

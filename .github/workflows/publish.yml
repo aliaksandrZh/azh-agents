@@ -40,9 +40,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      - run: pnpm test:unit
-      # The provisioner image test consumes the built runtime (dist is gitignored),
-      # and the same build is what pnpm publish ships.
+      # The provisioner unit and image tests consume the built runtime (dist is
+      # gitignored), and the same build is what pnpm publish ships.
       - run: pnpm build
+      - run: pnpm test:unit
       - run: pnpm test:integration
       - run: pnpm publish --no-git-checks

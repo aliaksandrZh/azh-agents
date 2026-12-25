@@ -49,10 +49,6 @@ export interface ProvisionOptions {
   /** Extra docker build args for the agent build, passed through verbatim. The
    * runtime base reference (AGENT_BASE_IMAGE) is always supplied by the provisioner. */
   buildArgs?: Record<string, string>;
-  /** Where the runtime comes from: the bundled dist/, package.json and
-   * docker/ (runtime.Dockerfile + credential helpers). Defaults to the package root;
-   * tests inject a fixture runtime so the unit lane needs no build. */
-  runtimeRoot?: string;
   hooks?: ProvisionHooks;
 }
 
@@ -62,7 +58,7 @@ export async function provisionAgentImage(builder: ImageBuilder, options: Provis
   const hooks = options.hooks ?? {};
   const definition = loadDefinition(options.name, options.definitionsDir);
   hooks.onValidated?.(definition);
-  const runtimeRoot = options.runtimeRoot ?? packageRootDir();
+  const runtimeRoot = packageRootDir();
 
   const baseContext = stagingContext();
   try {
