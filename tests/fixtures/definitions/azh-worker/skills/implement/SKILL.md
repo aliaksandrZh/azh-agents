@@ -11,12 +11,11 @@ spec (the issue comment you posted via `gh`) is the contract; read it and the is
 
 ## 1. Domain-doc delta first
 
-If the grilling interview accumulated glossary/ADR updates (they travel in your persisted
+If the interview accumulated glossary/ADR updates (they travel in your persisted
 session — check the interview rounds in your session history), write them into the repo
-NOW: `GLOSSARY.md` per `GLOSSARY-FORMAT.md`, decisions into `docs/adr/` per
-`ADR-FORMAT.md` (the `domain-modeling` skill owns both formats and the three-tests bar for
-an ADR). Respect the repo's existing glossary/ADR conventions. Nothing code-side yet —
-these are the model changes the interview settled, and the code commits build on them.
+NOW: `GLOSSARY.md` and decisions into `docs/adr/`. Respect the repo's existing
+glossary/ADR conventions. Nothing code-side yet — these are the model changes the
+interview settled, and the code commits build on them.
 
 ## 2. Branch
 
@@ -25,27 +24,24 @@ implementation round create `agent/<issue-number>-<short-slug>` from the default
 
 ## 3. Implement test-first
 
-The `tdd` skill owns the loop — red → green, one vertical slice at a time, one test → one
-minimal implementation → repeat. Load it before writing tests. Its "pre-agreed seams" are
-the spec's Testing Decisions: the spec fixed the seams (the `codebase-design` vocabulary —
-load it when the seam placement needs its terms); no test is written at a seam the spec
-did not agree. When the spec is silent on a seam, decide it conservatively and note the
-choice in the PR description.
+The loop is red → green — one vertical slice at a time, one test → one minimal
+implementation → repeat. The "pre-agreed seams" are the spec's Testing Decisions: the
+spec fixed the seams; no test is written at a seam the spec did not agree. When the spec
+is silent on a seam, decide it conservatively and note the choice in the PR description.
 
-- A good test verifies behavior through a public interface, not implementation details
-  (the `tdd` skill's bundled `tests.md` and `mocking.md` carry the reference examples).
+- A good test verifies behavior through a public interface, not implementation details.
 - Typecheck before every commit; run the module's focused tests first, the full suite
   before finishing. Fix only failures your change introduced; a pre-existing failure you
   cannot attribute is a `report_blocker`, not a silent skip.
 
 ## 4. Review inside
 
-Before finishing, review your own work — the `code-review` skill, adapted to the loop:
-review the diff between the default branch (or the review round's base) and your HEAD
-along both axes (Standards against the repo's documented conventions; Spec against the
-published spec). The `codebase-design` skill's smell vocabulary flags design drift.
-Run the review axes as parallel Pi sub-agents so neither pollutes the other's context;
-aggregate their findings and fix what they surface — committing the fixes — before the
+Before finishing, review your own work: review the diff between the default branch (or
+the review round's base) and your HEAD along both axes (Standards against the repo's
+documented conventions; Spec against the published spec), and look for design drift —
+leaky abstractions, accidental complexity, duplicated logic. Run the review axes as
+parallel Pi sub-agents so neither pollutes the other's context; aggregate their findings
+and fix what they surface — committing the fixes — before the
 push. A finding you cannot resolve yourself is a `report_blocker` with the finding quoted.
 
 ## 5. Deliver

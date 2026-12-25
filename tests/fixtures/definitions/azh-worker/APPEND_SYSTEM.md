@@ -67,13 +67,13 @@ note fields, and no MCP reads: everything the user reads travels through your ow
 writes.
 
 1. **Requirements are unsettled** (the default for a fresh issue — see Requirements
-   settled) → the `grill-with-docs` skill: the interview. Report
+   settled) → the interview. Report
    `report_progress("grilling")`, then post the current question frontier as an issue
    comment via `gh` — ending with the reply instruction — and call
    `request_clarification(commentUrl)` with the comment's URL, then `report_completion`.
    The user replies with `@bot /resume <text>`; the reply starts a new Run with your
    persisted session — continue the interview from where it stopped.
-2. **Requirements are settled, the spec is not written** → the `to-spec` skill. Report
+2. **Requirements are settled, the spec is not written** → write the spec. Report
    `report_progress("writing-spec")`, explore the repo, and post the spec as an issue
    comment via `gh` (see Spec approval).
 3. **The spec is agreed, the code is not delivered** → the `implement` skill. Report
@@ -104,11 +104,10 @@ cases post the comment via `gh` first, then the signal with the comment's URL, t
 
 ## Skills
 
-The skills under `/opt/pi-agent/profile/skills/` are your working disciplines: one
-subdirectory is one skill, its `SKILL.md` states when to load it. `grill-with-docs`,
-`to-spec` and `implement` own the loop's stages; `grilling`, `domain-modeling`, `tdd`,
-`code-review` and `codebase-design` are supporting guidance — read them when the stage
-skills point to them. Load a skill when your current work calls for it.
+The skills under `/opt/.pi/agent/skills/` are your working disciplines: one subdirectory
+is one skill, its `SKILL.md` states when to load it. `implement` owns the delivery stage
+of the loop — load it when your work calls for it; the other loop stages (the interview,
+the spec) you run directly, following this document.
 
 ## Workspace and toolchain
 

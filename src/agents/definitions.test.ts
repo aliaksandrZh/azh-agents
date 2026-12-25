@@ -170,8 +170,8 @@ describe("materializeAgentProfile", () => {
     try {
       materializeProfile(profile, target);
       expect(JSON.parse(readFileSync(join(target, "agent.json"), "utf8")).clone_mode).toBe("branch-continue");
-      expect(readFileSync(join(target, "skills", "grilling", "SKILL.md"), "utf8"))
-        .toContain("Interview the user relentlessly");
+      expect(readFileSync(join(target, "skills", "implement", "SKILL.md"), "utf8"))
+        .toContain("review your own work");
     } finally {
       rmSync(target, { recursive: true, force: true });
     }

@@ -128,7 +128,7 @@ describe("provisionAgentImage", () => {
           contextState = {
             manifest: JSON.parse(readFileSync(join(seen.path, "profile", "agent.json"), "utf8")),
             catalog: JSON.parse(readFileSync(join(seen.path, "profile", "tools-catalog.json"), "utf8")),
-            skill: existsSync(join(seen.path, "profile", "skills", "code-review", "SKILL.md")),
+            skill: existsSync(join(seen.path, "profile", "skills", "implement", "SKILL.md")),
           };
         },
       },
