@@ -64,6 +64,26 @@ definition with `azh-ts-toolkit` (no zod) — an invalid definition fails closed
 build. A `tool-catalog.json` extension may add tools; the merged catalog is materialized
 beside `agent.json` and the MCP server and bridge route policy load it file-first.
 
+### Communication tools
+
+The manifest's `tools` array names the signals the agent will emit — the bridge forwards
+them to the worker's `/events` endpoint on route `tool`, intersected with this catalog.
+Pick the agent's tools from this list (the compiled default; a `tool-catalog.json`
+extension may add more):
+
+| Tool | Kind | Fields | Meaning |
+| --- | --- | --- | --- |
+| `request_clarification` | escalation | `commentUrl?` | Missing information: post the question via `gh` yourself, then report the comment URL. The flow parks until `@bot /resume`. |
+| `report_blocker` | escalation | `commentUrl?` | A blocker you cannot resolve independently. Post the report via `gh`, then report the URL. Parks until `@bot /resume`. |
+| `request_decision` | escalation | `commentUrl?` | A decision only the user can make. Post the request via `gh`, then report the URL. Parks until `@bot /resume`. |
+| `report_env_issue` | escalation | `commentUrl?` | An environment or access problem blocking execution. Parks until the user restores the environment and resumes. |
+| `report_pr_creation` | ack | `prUrl` (required) | The PR you created yourself via `gh` (with `Closes #<issue>`); the URL is the signal — this call writes nothing to GitHub. |
+| `report_progress` | ack | `status` (required) | Where the work stands, one label from the fixed vocabulary: grilling / writing-spec / implementing / verifying / delivered. |
+| `report_completion` | completion | — | The mandatory final call of every Run; a Run that ends without it has failed. |
+
+Escalations park the flow for exactly one user reply; acks record a fact and continue;
+completion ends the Run. The compiled source of truth lives in `src/tools/catalog.ts`.
+
 ## Provisioning an agent image
 
 The provisioner copies the built runtime (the bundled `dist/`, `package.json`) into
