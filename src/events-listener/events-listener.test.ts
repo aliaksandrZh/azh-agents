@@ -4,7 +4,7 @@ import { parseAgentEvent } from "./events-listener.parse.ts";
 const runEventBody = {
   sessionId: "session-1",
   eventId: "event-1",
-  type: "started",
+  type: "agent_started",
   occurredAt: new Date().toISOString(),
   payload: { progress: 1 },
 };
@@ -17,7 +17,7 @@ describe("parseAgentEvent", () => {
       body: {
         sessionId: "session-1",
         eventId: "event-1",
-        type: "started",
+        type: "agent_started",
         occurredAt: runEventBody.occurredAt,
         payload: { progress: 1 },
       },
