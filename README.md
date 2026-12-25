@@ -77,8 +77,7 @@ const imageId = await provisionAgentImage(dockerImageBuilder(createDockerClient(
   name: "azh-worker",
   definitionsDir: "./agent-definitions",
   tag: "azh-worker:local",
-  nodeImage: "node:26-slim",
-  piVersion: "1.6.0",
+  buildArgs: { NODE_IMAGE: "node:27-slim" },
   hooks: {
     onValidated: (definition) => { /* inspect or reject */ },
     onProvisionCredentials: (context, bindings) => { /* bake non-secret pointers only */ },

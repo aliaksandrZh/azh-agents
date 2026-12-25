@@ -45,8 +45,6 @@ const baseOptions: ProvisionOptions = {
   name: "azh-worker",
   definitionsDir: FIXTURES,
   tag: "azh-worker:test",
-  nodeImage: "node:26-slim",
-  piVersion: "1.6.0",
   runtimeRoot: fakeRuntimeRoot(),
 };
 
@@ -77,7 +75,13 @@ describe("provisionAgentImage", () => {
     expect(builder.builds).toHaveLength(1);
     expect(builder.builds[0]!.tag).toBe("azh-worker:test");
     expect(builder.builds[0]!.dockerfile).toBe("docker/agent.Dockerfile");
-    expect(builder.builds[0]!.buildArgs).toEqual({ NODE_IMAGE: "node:26-slim", PI_VERSION: "1.6.0" });
+    expect(builder.builds[0]!.buildArgs).toEqual({});
+  });
+
+  it("passes build args through verbatim when provided", async () => {
+    const builder = fakeBuilder({ "azh-worker:test": "sha256:abc" });
+    await provisionAgentImage(builder, { ...baseOptions, buildArgs: { NODE_IMAGE: "node:27-slim" } });
+    expect(builder.builds[0]!.buildArgs).toEqual({ NODE_IMAGE: "node:27-slim" });
   });
 
   it("fails with a named error when the image is missing after the build", async () => {

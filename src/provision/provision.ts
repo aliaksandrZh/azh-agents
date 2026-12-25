@@ -44,9 +44,9 @@ export interface ProvisionOptions {
   name: string;
   definitionsDir: string;
   tag: string;
-  /** Base image and pinned pi version — both explicit, so images stay reproducible. */
-  nodeImage: string;
-  piVersion: string;
+  /** Extra docker build args, passed through verbatim. The Dockerfile owns its
+   * defaults; only an explicit override needs to travel here. */
+  buildArgs?: Record<string, string>;
   /** Where the runtime assets come from: dist/, node_modules/, package.json and
    * docker/ (agent.Dockerfile + credential helpers). Defaults to the package root;
    * tests inject a fixture runtime so the unit lane needs no build. */
@@ -72,7 +72,7 @@ export async function provisionAgentImage(builder: ImageBuilder, options: Provis
       contextPath: context.path,
       tag: options.tag,
       dockerfile: "docker/agent.Dockerfile",
-      buildArgs: { NODE_IMAGE: options.nodeImage, PI_VERSION: options.piVersion },
+      buildArgs: options.buildArgs ?? {},
     });
     const imageId = await builder.imageId(options.tag);
     if (imageId === null) {
