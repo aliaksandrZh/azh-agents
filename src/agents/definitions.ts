@@ -16,6 +16,7 @@ export interface MaterializeOptions {
 }
 
 const MANIFEST_ASSETS: readonly string[] = ["agent.json", "tool-catalog.json", "credentials.json"];
+const BUILD_ASSETS: readonly string[] = ["Dockerfile"];
 
 /**
  * Loads and validates one agent definition. There are no built-in agents: everything
@@ -38,7 +39,10 @@ export function loadDefinition(name: string, definitionsDir: string): AgentProfi
   const manifest = loadManifest(dir, name);
   const extension = loadExtension(dir, name);
   const credentials = loadCredentialBindings(dir, name);
-  const problems = [manifest.problems, extension.problems, credentials.problems].flat();
+  const dockerfile = existsSync(join(dir, "Dockerfile"))
+    ? { problems: [] }
+    : { problems: [`Dockerfile is missing under ${dir}`] };
+  const problems = [manifest.problems, extension.problems, credentials.problems, dockerfile.problems].flat();
   if (problems.length > 0) {
     throw new Error(`agent definition '${name}' is invalid — ${problems.join("; ")}`);
   }
@@ -59,7 +63,7 @@ export function loadDefinition(name: string, definitionsDir: string): AgentProfi
     manifest: manifest.value,
     toolCatalog: merged.catalog,
     credentials: credentials.value,
-    assetNames: readdirSync(dir).filter((entry) => !MANIFEST_ASSETS.includes(entry)),
+    assetNames: readdirSync(dir).filter((entry) => !MANIFEST_ASSETS.includes(entry) && !BUILD_ASSETS.includes(entry)),
     sourceDir: dir,
   };
 }

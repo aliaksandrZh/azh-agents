@@ -9,7 +9,7 @@ describe("dockerImageBuilder", () => {
     await builder.buildImage({
       contextPath: "/tmp/ctx",
       tag: "azh-worker:test",
-      dockerfile: "docker/agent.Dockerfile",
+      dockerfile: "docker/runtime.Dockerfile",
       buildArgs: {},
     });
     expect(await builder.imageId("azh-worker:test")).not.toBeNull();
@@ -25,7 +25,7 @@ describe("dockerImageBuilder", () => {
     stub.failBuild("base image missing");
     const builder = dockerImageBuilder(stub);
     await expect(
-      builder.buildImage({ contextPath: "/tmp/ctx", tag: "x", dockerfile: "docker/agent.Dockerfile", buildArgs: {} }),
+      builder.buildImage({ contextPath: "/tmp/ctx", tag: "x", dockerfile: "docker/runtime.Dockerfile", buildArgs: {} }),
     ).rejects.toThrow(/base image missing/);
   });
 });

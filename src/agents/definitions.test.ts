@@ -14,6 +14,7 @@ function tempDir(): string {
 function withDefinition(files: Record<string, string>, run: (dir: string) => void): void {
   const dir = tempDir();
   mkdirSync(join(dir, "worker"), { recursive: true });
+  writeFileSync(join(dir, "worker", "Dockerfile"), "FROM scratch\n");
   for (const [file, content] of Object.entries(files)) {
     writeFileSync(join(dir, "worker", file), content);
   }

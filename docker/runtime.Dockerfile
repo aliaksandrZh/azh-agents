@@ -1,26 +1,17 @@
-# The one parameterized agent image. The runtime (bundled dist, credential helpers)
-# comes from the build context the provisioner assembles; the profile comes from the
-# materialized Agent Definition. Everything agent-specific lives in the definition —
-# this file has no per-agent branches.
-# No pnpm install runs here, so no npm token is needed and none can leak into a layer.
-ARG NODE_IMAGE
-FROM ${NODE_IMAGE}
-ARG NODE_IMAGE
-ARG PI_VERSION
-
-RUN test -n "$PI_VERSION" || { echo "PI_VERSION build arg required" >&2; exit 1; }
+# The agent runtime base: everything runtime-owned, one per package build. Agent
+# definitions build FROM this image; an agent delta adds only its own data. The pi
+# version is pinned here — bumping it is this file's change, not a consumer's.
+FROM node:26-slim
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends bash ca-certificates git ripgrep python3 python3-pip python3-venv \
     && rm -rf /var/lib/apt/lists/* \
-    && npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}" \
+    && npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@1.6.0" \
     && npm cache clean --force
 
 COPY dist /opt/agent-runtime/dist
 COPY package.json /opt/agent-runtime/package.json
 
-# tsc emits 0644 — the image is the consumer of the exec bit, so it sets it here,
-# independent of how dist was produced.
 RUN chmod +x /opt/agent-runtime/dist/bridge/cli.js /opt/agent-runtime/dist/mcp/cli.js \
              /opt/agent-runtime/dist/stub/cli.js /opt/agent-runtime/dist/entry/cli.js
 
@@ -32,21 +23,14 @@ COPY docker/helpers/gh-pat-file /usr/local/bin/gh
 COPY docker/helpers/git-credential-pat-file /usr/local/bin/git-credential-pat-file
 RUN chmod +x /usr/local/bin/git-credential-pat-file /usr/local/bin/gh
 
-# The materialized profile: manifest, merged tool catalog, credential bindings
-# (pointers only — values are runtime-mounted secrets), settings, models, skills.
-COPY profile/ /opt/pi-agent/profile/
-
-LABEL pi.version="${PI_VERSION}"
+LABEL pi.version="1.6.0"
 
 WORKDIR /workspace
 
-# Credential pointer envs are NOT baked here: the entry exports them at container
-# start from the profile's credentials.json, so each agent carries its own bindings.
 ENV PI_CODING_AGENT_DIR=/opt/pi-agent/profile \
     PI_AGENT_BIN=pi \
     PI_AGENT_ARGS="--mode rpc" \
     PI_COMPLETION_NUDGES=2 \
-    PI_MCP_PROBE_TIMEOUT_SECONDS=5 \
     PI_HEARTBEAT_SECONDS=15 \
     PI_EVENT_CADENCE_SECONDS=5
 

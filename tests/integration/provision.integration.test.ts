@@ -12,12 +12,11 @@ describe("provisionAgentImage integration (real Docker daemon)", () => {
   let imageId: string | null = null;
 
   it("builds the azh-worker image from its definition and returns the image id", async () => {
-    docker = createDockerClient({ mode: "cli", executable: "docker" });
+    docker = createDockerClient({ mode: "http" });
     imageId = await provisionAgentImage(dockerImageBuilder(docker), {
       name: "azh-worker",
       definitionsDir: DEFINITIONS,
       tag: TAG,
-      buildArgs: { NODE_IMAGE: "node:26-slim", PI_VERSION: "1.6.0" },
     });
     expect(imageId).toMatch(/^sha256:[0-9a-f]{64}$/);
   }, 900_000);
