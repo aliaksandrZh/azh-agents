@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EventMapper, isSuccessfulToolEnd, normalizeToolName } from "./event-mapper.ts";
-import type { RunEventBody } from "./event-mapper.ts";
+import type { RunEventBody } from "./event-mapper.type.ts";
 
 function mapped(lines: string[]): { emitted: RunEventBody[]; mapper: EventMapper } {
   const emitted: RunEventBody[] = [];

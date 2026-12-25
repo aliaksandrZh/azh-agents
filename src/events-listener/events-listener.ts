@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import type { AgentEvent, AgentEventsListener, AgentEventsListenerConfig } from "./events-listener.type.ts";
-import { parseAgentEvent } from "./events-listener.parse.ts";
+import type { AgentEventsListener, AgentEventsListenerConfig } from "./events-listener.type.ts";
+import { parseAgentEvent } from "./events-listener.helper.ts";
 
 const AGENT_EVENTS_ENDPOINT = "/events";
 const AGENT_TOKEN_HEADER = "x-run-token";

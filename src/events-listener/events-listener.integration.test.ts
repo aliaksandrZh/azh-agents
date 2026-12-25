@@ -1,18 +1,60 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAgentEventsListener } from "./events-listener.ts";
-
 import type { AgentEvent } from "./events-listener.type.ts";
-const runEventBody = {
+
+const occurredAt = new Date().toISOString();
+
+const agentEventBody = {
   sessionId: "session-1",
   eventId: "event-1",
   type: "agent_started",
-  occurredAt: new Date().toISOString(),
+  occurredAt,
   payload: { progress: 1 },
 };
 
-const runEvent = { route: "events", body: runEventBody } as const;
+const agentEvent = { route: "events", body: agentEventBody } as const;
 
-describe("RunEventsListener integration", () => {
+const toolEvent = {
+  route: "tool",
+  body: { sessionId: "session-1", eventId: "event-2", occurredAt, toolName: "bash", args: { command: "ls" } },
+} as const;
+
+const heartbeatEvent = {
+  route: "heartbeat",
+  body: { sessionId: "session-1", occurredAt },
+} as const;
+
+const completedEvent = {
+  route: "completed",
+  body: {
+    sessionId: "session-1",
+    eventId: "event-3",
+    occurredAt,
+    result: { summary: "done", branch: "main", commitSha: "abc" },
+  },
+} as const;
+
+const failedEvent = {
+  route: "failed",
+  body: {
+    sessionId: "session-1",
+    eventId: "event-4",
+    occurredAt,
+    error: { code: "E", message: "boom" },
+  },
+} as const;
+
+const cancelledEvent = {
+  route: "cancelled",
+  body: {
+    sessionId: "session-1",
+    eventId: "event-5",
+    occurredAt,
+    reason: "stop_requested",
+  },
+} as const;
+
+describe("AgentEventsListener integration", () => {
   let port: number;
   const received: AgentEvent[] = [];
 
@@ -20,7 +62,7 @@ describe("RunEventsListener integration", () => {
     fetch(`http://127.0.0.1:${port}/events`, {
       method: "POST",
       headers: { "content-type": "application/json", ...init.headers },
-      body: init.body ?? JSON.stringify(runEvent),
+      body: init.body ?? JSON.stringify(agentEvent),
     });
 
   beforeAll(async () => {
@@ -38,7 +80,25 @@ describe("RunEventsListener integration", () => {
   it("accepts an authorized delivery and hands the AgentEvent to the handler", async () => {
     const response = await post({ headers: { "x-run-token": "token-1" } });
     expect(response.status).toBe(200);
-    expect(received).toEqual([{ route: "events", body: runEventBody }]);
+    expect(received).toEqual([{ route: "events", body: agentEventBody }]);
+  });
+
+  it("accepts the real tool body shape", async () => {
+    const response = await post({ headers: { "x-run-token": "token-1" }, body: JSON.stringify(toolEvent) });
+    expect(response.status).toBe(200);
+    expect(received.at(-1)).toEqual(toolEvent);
+  });
+
+  it("accepts the real heartbeat body shape", async () => {
+    const response = await post({ headers: { "x-run-token": "token-1" }, body: JSON.stringify(heartbeatEvent) });
+    expect(response.status).toBe(200);
+    expect(received.at(-1)).toEqual(heartbeatEvent);
+  });
+
+  it.each([completedEvent, failedEvent, cancelledEvent] as const)("accepts the real %s body shape", async (event) => {
+    const response = await post({ headers: { "x-run-token": "token-1" }, body: JSON.stringify(event) });
+    expect(response.status).toBe(200);
+    expect(received.at(-1)).toEqual(event);
   });
 
   it("rejects a delivery without a run token", async () => {
@@ -63,7 +123,7 @@ describe("RunEventsListener integration", () => {
     try {
       const response = await fetch(`http://127.0.0.1:${failingPort}/events`, {
         method: "POST",
-        body: JSON.stringify(runEvent),
+        body: JSON.stringify(agentEvent),
       });
       expect(response.status).toBe(403);
     } finally {
@@ -82,7 +142,7 @@ describe("RunEventsListener integration", () => {
       const response = await fetch(`http://127.0.0.1:${failingPort}/events`, {
         method: "POST",
         headers: { "x-run-token": "token-1" },
-        body: JSON.stringify(runEvent),
+        body: JSON.stringify(agentEvent),
       });
       expect(response.status).toBe(500);
     } finally {
@@ -105,7 +165,7 @@ describe("RunEventsListener integration", () => {
       let response: Response | undefined;
       const request = fetch(`http://127.0.0.1:${slowPort}/events`, {
         method: "POST",
-        body: JSON.stringify(runEvent),
+        body: JSON.stringify(agentEvent),
       }).then((result) => {
         response = result;
       });
@@ -133,11 +193,11 @@ describe("RunEventsListener integration", () => {
     try {
       const first = fetch(`http://127.0.0.1:${concurrentPort}/events`, {
         method: "POST",
-        body: JSON.stringify({ route: "events", body: { ...runEventBody, sessionId: "session-1" } }),
+        body: JSON.stringify({ route: "heartbeat", body: { sessionId: "session-1", occurredAt } }),
       });
       const second = fetch(`http://127.0.0.1:${concurrentPort}/events`, {
         method: "POST",
-        body: JSON.stringify({ route: "events", body: { ...runEventBody, sessionId: "session-22" } }),
+        body: JSON.stringify({ route: "heartbeat", body: { sessionId: "session-22", occurredAt } }),
       });
       const startedAt = Date.now();
       const responses = await Promise.all([first, second]);
@@ -157,17 +217,9 @@ describe("RunEventsListener integration", () => {
   it("rejects an unknown route", async () => {
     const response = await post({
       headers: { "x-run-token": "token-1" },
-      body: JSON.stringify({ route: "webhook", body: runEventBody }),
+      body: JSON.stringify({ route: "webhook", body: agentEventBody }),
     });
     expect(response.status).toBe(400);
-  });
-
-  it.each(["completed", "failed", "cancelled"] as const)("accepts the %s terminal route", async (route) => {
-    const response = await post({
-      headers: { "x-run-token": "token-1" },
-      body: JSON.stringify({ route, body: runEventBody }),
-    });
-    expect(response.status).toBe(200);
   });
 
   it("answers 404 for other endpoints and methods", async () => {
