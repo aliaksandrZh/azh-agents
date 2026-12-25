@@ -1,27 +1,4 @@
-export interface RunEventPayload {
-  [key: string]: unknown;
-}
-
-export interface RunEventBody {
-  eventId: string;
-  type: string;
-  occurredAt: string;
-  payload: RunEventPayload;
-}
-
-export interface RunEvent {
-  id: string;
-  route: "events";
-  body: RunEventBody;
-}
-
-export interface EmittedEvent {
-  id: string;
-  route: "events";
-  body: RunEventBody;
-}
-
-export type EmitEvent = (event: EmittedEvent) => void;
+import type { EmitEvent, EmittedEvent, RunEventPayload, RunEventType } from "./event-mapper.type.ts";
 
 interface RpcRecord {
   type?: unknown;
@@ -127,7 +104,7 @@ export class EventMapper {
     this.push("assistant_output", { text });
   }
 
-  private push(type: string, payload: RunEventPayload): void {
+  private push(type: RunEventType, payload: RunEventPayload): void {
     this.emit({
       id: `evt-${this.sequence}-${Date.now()}`,
       route: "events",

@@ -1,5 +1,6 @@
 export { EventMapper, isSuccessfulToolEnd, normalizeToolName } from "./event-mapper.ts";
-export type { RunEventBody, EmittedEvent } from "./event-mapper.ts";
+export type { RunEventBody, EmittedEvent, RunEventType, RunEventPayload } from "./event-mapper.type.ts";
+export { RUN_EVENT_TYPES } from "./event-mapper.constant.ts";
 export { RpcCorrelator, RpcCommandError, promptDisposition } from "./rpc-correlator.ts";
 export type { RpcResponse, PromptDisposition } from "./rpc-correlator.ts";
 export { completionNudgePrompt, renderPrompt } from "./prompt.ts";

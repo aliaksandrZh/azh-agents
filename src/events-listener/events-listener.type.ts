@@ -1,28 +1,29 @@
-import type { RunEventBody } from "../bridge/event-mapper.ts";
-
-export const AGENT_EVENT_ROUTES = {
-  events: "events",
-  tool: "tool",
-  heartbeat: "heartbeat",
-  completed: "completed",
-  failed: "failed",
-  cancelled: "cancelled",
-} as const;
+import type { RunEventBody } from "../bridge/event-mapper.type.ts";
+import type { TerminalBody } from "../bridge/terminals.ts";
+import type { AGENT_EVENT_ROUTES, TERMINAL_AGENT_EVENT_ROUTES } from "./events-listener.constant.ts";
 
 export type AgentEventRoute = (typeof AGENT_EVENT_ROUTES)[keyof typeof AGENT_EVENT_ROUTES];
 
-export const TERMINAL_AGENT_EVENT_ROUTES = [
-  AGENT_EVENT_ROUTES.completed,
-  AGENT_EVENT_ROUTES.failed,
-  AGENT_EVENT_ROUTES.cancelled,
-] as const;
-
 export type TerminalAgentEventRoute = (typeof TERMINAL_AGENT_EVENT_ROUTES)[number];
 
-export interface AgentEvent {
-  route: AgentEventRoute;
-  body: RunEventBody & { sessionId: string };
+export interface AgentToolEventBody {
+  sessionId: string;
+  eventId: string;
+  occurredAt: string;
+  toolName: string;
+  args: Record<string, unknown>;
 }
+
+export interface AgentHeartbeatEventBody {
+  sessionId: string;
+  occurredAt: string;
+}
+
+export type AgentEvent =
+  | { route: typeof AGENT_EVENT_ROUTES.events; body: RunEventBody & { sessionId: string } }
+  | { route: typeof AGENT_EVENT_ROUTES.tool; body: AgentToolEventBody }
+  | { route: typeof AGENT_EVENT_ROUTES.heartbeat; body: AgentHeartbeatEventBody }
+  | { route: TerminalAgentEventRoute; body: TerminalBody };
 
 export interface AgentEventsListenerConfig {
   port: number;
