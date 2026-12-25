@@ -3,4 +3,4 @@
 ARG AGENT_BASE_IMAGE
 FROM ${AGENT_BASE_IMAGE}
 
-COPY profile/ /root/.pi/agent/
+COPY profile/ /opt/.pi/agent/

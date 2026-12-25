@@ -9,7 +9,7 @@ const assert = (ok, message) => {
   if (!ok) fail(message);
 };
 
-const agentDir = "/root/.pi/agent";
+const agentDir = "/opt/.pi/agent";
 assert(existsSync(`${agentDir}/agent.json`), `profile agent.json missing at ${agentDir}`);
 assert(existsSync(`${agentDir}/settings.json`), `profile settings.json missing at ${agentDir}`);
 assert(existsSync(`${agentDir}/skills`), `profile skills missing at ${agentDir}`);
