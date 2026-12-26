@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       '@aliaksandrzh/azh-ts-docker':
-        specifier: 0.0.2
-        version: 0.0.2
+        specifier: 0.0.3
+        version: 0.0.3
       '@aliaksandrzh/azh-ts-toolkit':
         specifier: 0.0.2
         version: 0.0.2
@@ -207,8 +207,8 @@ importers:
 
 packages:
 
-  '@aliaksandrzh/azh-ts-docker@0.0.2':
-    resolution: {integrity: sha512-+FrVmZAzJoA/VpF/kkUiXljJN0C/mkfgLv6eRBK+b0t236EMY5Twu9qzgSwUiXODnX/QdY9utB3BDYo3dYN5aA==, tarball: https://npm.pkg.github.com/download/@aliaksandrzh/azh-ts-docker/0.0.2/cff64103914454c7d826a9829f56cff0498c18be}
+  '@aliaksandrzh/azh-ts-docker@0.0.3':
+    resolution: {integrity: sha512-3C2CM7ypaf36q5roJYppJ4vEWCcxBFDC/WYj60QfKaep5VHhyXwwCGNEXk5JgNLjDUhHRAT1Clts+8hciOrZvA==, tarball: https://npm.pkg.github.com/download/@aliaksandrzh/azh-ts-docker/0.0.3/1ca2a07b6d47c09b76b2cad78f2a565dff13bea6}
     engines: {node: '>=26'}
 
   '@aliaksandrzh/azh-ts-toolkit@0.0.2':
@@ -907,7 +907,7 @@ packages:
 
 snapshots:
 
-  '@aliaksandrzh/azh-ts-docker@0.0.2':
+  '@aliaksandrzh/azh-ts-docker@0.0.3':
     dependencies:
       '@aliaksandrzh/azh-ts-toolkit': 0.0.2
 
