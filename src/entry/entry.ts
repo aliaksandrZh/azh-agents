@@ -127,6 +127,10 @@ function preparePinnedReview(deps: EntryDeps): void {
   git(["clone", "--no-checkout", `https://x-access-token:${token}@github.com/${repo}.git`, workspace],
     { env: { GIT_TERMINAL_PROMPT: "0" } });
   git(["-C", workspace, "remote", "set-url", "origin", `https://github.com/${repo}.git`]);
+  // azh-agents#14: the token-stripped origin still needs credentials for the PR-head
+  // fetch; the helper answers from the token file pointer, so the token never enters
+  // the remote URL or the persisted config.
+  git(["-C", workspace, "config", "credential.helper", "/usr/local/bin/git-credential-pat-file"]);
 
   const prNumber = env.REVIEW_PR_NUMBER;
   const fetchEnv = { GIT_TERMINAL_PROMPT: "0" };
