@@ -148,6 +148,10 @@ describe("prepareWorkspace", () => {
     prepareWorkspace(deps);
     const args = gitCalls.map((call) => call.args);
     expect(args.some((a) => a.includes("--no-checkout"))).toBe(true);
+    // azh-agents#14: the token-stripped origin still needs credentials for the
+    // PR-head fetch; the helper answers from the token file pointer, so the token
+    // never enters the remote URL or the persisted config.
+    expect(args.some((a) => a.includes("config") && a.includes("credential.helper"))).toBe(true);
     expect(args.some((a) => a.some((x) => x.startsWith("refs/pull/7/")))).toBe(true);
     expect(args.some((a) => a.includes("fetch") && a.includes("abc123"))).toBe(true);
     expect(args.some((a) => a.includes("merge-base") && a.includes("origin/main"))).toBe(true);
