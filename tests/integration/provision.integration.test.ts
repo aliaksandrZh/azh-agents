@@ -30,6 +30,20 @@ describe("provisionAgentImage integration (real Docker daemon)", () => {
     expect(images[0]!.id).toBe(imageId);
   });
 
+  it("the baked bin symlinks resolve — the stub entry runs instead of tini exec failing", () => {
+    const result = spawnSync(
+      "docker",
+      ["run", "--rm", "--entrypoint", "azh-agents-stub", TAG],
+      { encoding: "utf8", timeout: 60_000 },
+    );
+    const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+    // 127 is tini's 'exec … failed: No such file or directory' — the broken symlink
+    // (azh-agents#13); the stub exits 4 on its own missing-env refusal.
+    if (result.status === 127) console.error(output);
+    expect(result.status, output).not.toBe(127);
+    expect(output).not.toMatch(/No such file or directory/);
+  }, 120_000);
+
   it("the real pi agent runs inside the built image with its profile at the pi default", () => {
     const result = spawnSync(
       "docker",

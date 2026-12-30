@@ -15,8 +15,10 @@ COPY package.json /opt/agent-runtime/package.json
 RUN chmod +x /opt/agent-runtime/dist/bridge/cli.js /opt/agent-runtime/dist/mcp/cli.js \
              /opt/agent-runtime/dist/stub/cli.js /opt/agent-runtime/dist/entry/cli.js
 
+# azh-agents#13: package.json bin entries are repo-relative ("./dist/<module>/cli.js"),
+# so the target resolves against /opt/agent-runtime, not /opt/agent-runtime/dist.
 RUN for bin in azh-agents-bridge azh-agents-mcp azh-agents-stub azh-agents-entry; do \
-      ln -s "/opt/agent-runtime/dist/$(node -p "require('/opt/agent-runtime/package.json').bin['${bin}']" | sed 's|^\./||')" "/usr/local/bin/${bin}"; \
+      ln -s "/opt/agent-runtime/$(node -p "require('/opt/agent-runtime/package.json').bin['${bin}']" | sed 's|^\./||')" "/usr/local/bin/${bin}"; \
     done
 
 COPY docker/helpers/gh-pat-file /usr/local/bin/gh
