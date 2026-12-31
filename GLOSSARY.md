@@ -23,6 +23,13 @@ contains secret values.
 The on-disk home of the Agent Definitions available to a consumer: one directory per
 Agent. The single input a consumer configures to say "these are my agents".
 
+## Entry Prelude
+
+The clone-and-prepare phase the container ENTRYPOINT runs before the agent process
+execs: resolving the clone mode, exporting credential pointers, preparing the workspace
+per the mode. Its consumer-facing surface is declared as the Entry Prelude Contract
+(clone modes, env names, baked paths, exit codes), versioned by a base-image label.
+
 ## Materialization
 
 The act of producing a Materialized Profile from an Agent Definition: validation,

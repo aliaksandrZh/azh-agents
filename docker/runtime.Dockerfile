@@ -26,6 +26,10 @@ COPY docker/helpers/git-credential-pat-file /usr/local/bin/git-credential-pat-fi
 RUN chmod +x /usr/local/bin/git-credential-pat-file /usr/local/bin/gh
 
 LABEL pi.version="1.6.0"
+# The entry-prelude contract version (clone modes, env names, baked paths, exit codes)
+# declared in docs/worker-integration.md; a consumer verifies this label at base-verify
+# time, so a base bump that changes the surface fails the build instead of a run.
+LABEL agent-runtime.entry-contract="1"
 
 WORKDIR /workspace
 
