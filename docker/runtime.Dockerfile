@@ -63,7 +63,6 @@ WORKDIR /workspace
 ENV PI_CODING_AGENT_DIR=/opt/.pi/agent \
     PI_AGENT_BIN=pi \
     PI_AGENT_ARGS="--mode rpc" \
-    PI_AGENT_ARGS="--mode rpc" \
     PI_COMPLETION_NUDGES=2 \
     PI_HEARTBEAT_SECONDS=15 \
     PI_EVENT_CADENCE_SECONDS=5
