@@ -117,6 +117,49 @@ describe("loadDefinition", () => {
     });
   });
 
+  it("loads extra MCP server entries from mcp.json", () => {
+    withDefinition({
+      "agent.json": validManifest,
+      "mcp.json": JSON.stringify({
+        mcpServers: {
+          github: { command: "node", args: ["/opt/github-mcp/cli.js"] },
+        },
+      }),
+    }, (dir) => {
+      expect(loadDefinition("worker", dir).extraMcpServers).toEqual({
+        github: { command: "node", args: ["/opt/github-mcp/cli.js"] },
+      });
+    });
+  });
+
+  it("collects every mcp.json problem in one error", () => {
+    withDefinition({
+      "agent.json": validManifest,
+      "mcp.json": JSON.stringify({
+        mcpServers: {
+          communication: { command: "node", args: [] },
+          broken: "not-an-object",
+        },
+      }),
+    }, (dir) => {
+      const message = catchError(() => loadDefinition("worker", dir)).message;
+      expect(message).toMatch(/'communication' collides with the generated entry/);
+      expect(message).toMatch(/mcpServers\.broken' must be an object/);
+    });
+  });
+
+  it("rejects a malformed mcp.json envelope", () => {
+    withDefinition({ "agent.json": validManifest, "mcp.json": "[]" }, (dir) => {
+      expect(catchError(() => loadDefinition("worker", dir)).message).toMatch(/mcp.json must be a JSON object/);
+    });
+    withDefinition({ "agent.json": validManifest, "mcp.json": "{ unexpected" }, (dir) => {
+      expect(catchError(() => loadDefinition("worker", dir)).message).toMatch(/unreadable or not JSON/);
+    });
+    withDefinition({ "agent.json": validManifest, "mcp.json": JSON.stringify({ servers: {} }) }, (dir) => {
+      expect(catchError(() => loadDefinition("worker", dir)).message).toMatch(/'mcpServers' must be an object/);
+    });
+  });
+
   it("validates credential bindings and loads well-formed ones", () => {
     withDefinition({
       "agent.json": validManifest,
@@ -161,6 +204,43 @@ describe("materializeAgentProfile", () => {
     withDefinition({ "agent.json": validManifest }, (dir) => {
       materializeAgentProfile("worker", join(dir, "out"), { definitionsDir: dir });
       expect(existsSync(join(dir, "out", "credentials.json"))).toBe(false);
+    });
+  });
+
+  it("merges the definition's extra MCP servers over the generated mcp.json (#12)", () => {
+    withDefinition({
+      "agent.json": validManifest,
+      "mcp.json": JSON.stringify({
+        mcpServers: {
+          github: { command: "node", args: ["/opt/github-mcp/cli.js"] },
+        },
+      }),
+    }, (dir) => {
+      materializeAgentProfile("worker", join(dir, "out"), { definitionsDir: dir });
+      const mcp = JSON.parse(readFileSync(join(dir, "out", "mcp.json"), "utf8"));
+      expect(mcp.mcpServers.communication.args[0]).toBe("/opt/agent-runtime/dist/mcp/cli.js");
+      expect(mcp.mcpServers.github.args).toEqual(["/opt/github-mcp/cli.js"]);
+      expect(existsSync(join(dir, "worker", "mcp.json"))).toBe(true);
+      expect(existsSync(join(dir, "out", "github"))).toBe(false);
+    });
+  });
+
+  it("the baked manifest argument is runtime-stable, not the caller's target dir (#11)", () => {
+    withDefinition({ "agent.json": validManifest }, (dir) => {
+      materializeAgentProfile("worker", join(dir, "out"), { definitionsDir: dir });
+      const mcp = JSON.parse(readFileSync(join(dir, "out", "mcp.json"), "utf8"));
+      expect(mcp.mcpServers.communication.args[1]).toBe("/opt/pi-agent/profile/agent.json");
+    });
+  });
+
+  it("an explicit manifestArgPath overrides the runtime-stable default", () => {
+    withDefinition({ "agent.json": validManifest }, (dir) => {
+      materializeAgentProfile("worker", join(dir, "out"), {
+        definitionsDir: dir,
+        manifestArgPath: "/tmp/ctx/profile/agent.json",
+      });
+      const mcp = JSON.parse(readFileSync(join(dir, "out", "mcp.json"), "utf8"));
+      expect(mcp.mcpServers.communication.args[1]).toBe("/tmp/ctx/profile/agent.json");
     });
   });
 

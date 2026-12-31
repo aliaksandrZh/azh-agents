@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { read, validate } from "@aliaksandrzh/azh-ts-toolkit";
 import { TOOLS_CATALOG, type ToolCatalog } from "../tools/catalog.ts";
 import { mergeToolCatalogs, readToolCatalogFile } from "../tools/catalog-file.ts";
-import { generateMcpJson } from "../mcp/mcpjson.ts";
+import { generateMcpJson, mergeMcpJson } from "../mcp/mcpjson.ts";
 import { CLONE_MODES, type AgentProfile, type AgentProfileManifest, type CredentialBinding } from "./profile.ts";
 
 export type { AgentProfile, AgentProfileManifest, CredentialBinding } from "./profile.ts";
@@ -15,7 +15,12 @@ export interface MaterializeOptions {
   manifestArgPath?: string;
 }
 
-const MANIFEST_ASSETS: readonly string[] = ["agent.json", "tool-catalog.json", "credentials.json"];
+const MANIFEST_ASSETS: readonly string[] = [
+  "agent.json",
+  "tool-catalog.json",
+  "credentials.json",
+  "mcp.json",
+];
 const BUILD_ASSETS: readonly string[] = ["Dockerfile"];
 
 /**
@@ -25,6 +30,8 @@ const BUILD_ASSETS: readonly string[] = ["Dockerfile"];
  *   agent.json          — the profile manifest (required)
  *   tool-catalog.json   — extension of the compiled default tool catalog (optional)
  *   credentials.json    — credential bindings, pointers only (optional)
+ *   mcp.json            — extra MCP server entries, merged over the generated
+ *                         communication-only file (optional)
  *   everything else     — assets copied verbatim into the materialized profile
  *
  * Validation is toolkit-only and collects every problem; an invalid definition never
@@ -39,10 +46,11 @@ export function loadDefinition(name: string, definitionsDir: string): AgentProfi
   const manifest = loadManifest(dir, name);
   const extension = loadExtension(dir, name);
   const credentials = loadCredentialBindings(dir, name);
+  const mcpServers = loadMcpServers(dir, name);
   const dockerfile = existsSync(join(dir, "Dockerfile"))
     ? { problems: [] }
     : { problems: [`Dockerfile is missing under ${dir}`] };
-  const problems = [manifest.problems, extension.problems, credentials.problems, dockerfile.problems].flat();
+  const problems = [manifest.problems, extension.problems, credentials.problems, mcpServers.problems, dockerfile.problems].flat();
   if (problems.length > 0) {
     throw new Error(`agent definition '${name}' is invalid — ${problems.join("; ")}`);
   }
@@ -63,6 +71,7 @@ export function loadDefinition(name: string, definitionsDir: string): AgentProfi
     manifest: manifest.value,
     toolCatalog: merged.catalog,
     credentials: credentials.value,
+    extraMcpServers: mcpServers.value,
     assetNames: readdirSync(dir).filter((entry) => !MANIFEST_ASSETS.includes(entry) && !BUILD_ASSETS.includes(entry)),
     sourceDir: dir,
   };
@@ -71,9 +80,9 @@ export function loadDefinition(name: string, definitionsDir: string): AgentProfi
 /**
  * Materializes one agent definition into a target directory: the profile manifest as
  * agent.json, the merged tool catalog as tools-catalog.json, the credential bindings
- * as credentials.json (when any), the generated mcp.json, and the definition's assets
- * verbatim. The caller owns the target; image-internal layouts are not part of any
- * public contract.
+ * as credentials.json (when any), the definition's assets verbatim, and the generated
+ * communication-only mcp.json merged with the definition's extra server entries. The
+ * caller owns the target; image-internal layouts are not part of any public contract.
  */
 export function materializeAgentProfile(
   name: string,
@@ -105,10 +114,13 @@ export function materializeProfile(
       JSON.stringify({ bindings: profile.credentials }, null, 2) + "\n",
     );
   }
-  const mcpJson = generateMcpJson(profile.manifest, {
-    bundle: options.mcpBundlePath ?? "/opt/agent-runtime/dist/mcp/cli.js",
-    manifestArg: options.manifestArgPath ?? join(targetDir, "agent.json"),
-  });
+  const mcpJson = mergeMcpJson(
+    generateMcpJson(profile.manifest, {
+      bundle: options.mcpBundlePath ?? "/opt/agent-runtime/dist/mcp/cli.js",
+      ...(options.manifestArgPath !== undefined ? { manifestArg: options.manifestArgPath } : {}),
+    }),
+    profile.extraMcpServers,
+  );
   writeFileSync(join(targetDir, "mcp.json"), JSON.stringify(mcpJson, null, 2) + "\n");
 }
 
@@ -271,5 +283,43 @@ function loadCredentialBindings(dir: string, name: string): LoadResult<Credentia
       problems.push(`(definition '${name}') credentials.json: bindings[${index}] — ${(error as Error).message}`);
     }
   });
+  return { value, problems };
+}
+
+/** Reads the definition's optional mcp.json — extra MCP server entries merged over
+ * the generated communication-only file at materialization. Entries are opaque
+ * server configs (the package does not interpret them); only the envelope, the
+ * generated-name collision and per-entry object shape are validated. */
+function loadMcpServers(dir: string, name: string): LoadResult<Record<string, unknown>> {
+  const path = join(dir, "mcp.json");
+  if (!existsSync(path)) return { value: {}, problems: [] };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(path, "utf8"));
+  } catch (error) {
+    return { value: {}, problems: [`(definition '${name}') mcp.json is unreadable or not JSON — ${(error as Error).message}`] };
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { value: {}, problems: [`(definition '${name}') mcp.json must be a JSON object`] };
+  }
+  const servers = (parsed as Record<string, unknown>).mcpServers;
+  if (servers === null || typeof servers !== "object" || Array.isArray(servers)) {
+    return { value: {}, problems: [`(definition '${name}') mcp.json: 'mcpServers' must be an object`] };
+  }
+  const value: Record<string, unknown> = {};
+  const problems: string[] = [];
+  for (const [serverName, entry] of Object.entries(servers as Record<string, unknown>)) {
+    if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
+      problems.push(`(definition '${name}') mcp.json: 'mcpServers.${serverName}' must be an object`);
+      continue;
+    }
+    if (serverName === "communication") {
+      problems.push(
+        `(definition '${name}') mcp.json: server entry 'communication' collides with the generated entry`,
+      );
+      continue;
+    }
+    value[serverName] = entry;
+  }
   return { value, problems };
 }

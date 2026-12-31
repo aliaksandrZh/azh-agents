@@ -19,8 +19,9 @@ by failure.
 
 **Agents are not in the package.** The worker owns a definitions directory — one
 subdirectory per agent holding `agent.json`, optional `tool-catalog.json` (new tools),
-optional `credentials.json` (credential bindings, pointers only), and the assets (boot
-prompt, `settings.json`, `models.json`, `skills/`). See
+optional `credentials.json` (credential bindings, pointers only), optional `mcp.json`
+(extra MCP servers, merged over the generated communication-only file), and the assets
+(boot prompt, `settings.json`, `models.json`, `skills/`). See
 [`docs/adr/0001-external-agent-definitions.md`](adr/0001-external-agent-definitions.md).
 
 ```ts
