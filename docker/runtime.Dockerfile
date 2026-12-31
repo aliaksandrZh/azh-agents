@@ -1,6 +1,6 @@
 # The agent runtime base: everything runtime-owned, one per package build. Agent
-# definitions build FROM this image; an agent delta adds only its own data. The pi
-# version is pinned here — bumping it is this file's change, not a consumer's.
+# definitions build FROM this image; an agent delta adds only its own data. The pi and
+# gh versions are pinned here — bumping them is this file's change, not a consumer's.
 FROM node:26-slim
 
 RUN apt-get update \
@@ -8,6 +8,25 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@1.6.0" \
     && npm cache clean --force
+
+# gh CLI: the agent's GitHub interface (reads plus the review write). Pinned upstream
+# .deb from the official cli/cli release, checksum-verified at build; the arch comes
+# from the image itself (dpkg) because the classic docker builder does not populate
+# TARGETARCH. The shipped gh-pat-file wrapper (/usr/local/bin/gh) shadows /usr/bin/gh
+# and injects GH_TOKEN from GIT_CLONE_TOKEN_FILE per call.
+ARG GH_VERSION=2.106.1
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && GH_ARCH="$(dpkg --print-architecture)" \
+    && curl -fsSL -o "/tmp/gh_${GH_VERSION}_linux_${GH_ARCH}.deb" "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${GH_ARCH}.deb" \
+    && curl -fsSL -o /tmp/gh.checksums "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_checksums.txt" \
+    && grep "  gh_${GH_VERSION}_linux_${GH_ARCH}.deb" /tmp/gh.checksums | (cd /tmp && sha256sum -c -) \
+    && dpkg -i "/tmp/gh_${GH_VERSION}_linux_${GH_ARCH}.deb" \
+    && rm -f "/tmp/gh_${GH_VERSION}_linux_${GH_ARCH}.deb" /tmp/gh.checksums \
+    && apt-get purge -y curl \
+    && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY dist /opt/agent-runtime/dist
 COPY package.json /opt/agent-runtime/package.json
