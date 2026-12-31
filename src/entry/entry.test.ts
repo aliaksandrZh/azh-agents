@@ -58,15 +58,18 @@ describe("prepareWorkspace", () => {
     expect(gitCalls).toEqual([]);
   });
 
-  it("plain clones the default branch and scrubs the token from the remote", () => {
+  it("plain clones through the inline credential helper — no token in any argv", () => {
     const { deps, gitCalls, logs } = makeDeps({ cloneMode: "plain" });
     prepareWorkspace(deps);
     expect(gitCalls[0]!.args).toEqual([
-      "clone", "https://x-access-token:tok@github.com/acme/widgets.git", "/workspace",
+      "-c", "credential.helper=/usr/local/bin/git-credential-pat-file",
+      "clone", "https://github.com/acme/widgets.git", "/workspace",
     ]);
-    expect(gitCalls[1]!.args).toEqual(["-C", "/workspace", "remote", "set-url", "origin", "https://github.com/acme/widgets.git"]);
-    expect(gitCalls.slice(2).every((call) => !JSON.stringify(call.args).includes("tok"))).toBe(true);
     expect(logs.join()).toMatch(/cloned acme\/widgets into \/workspace/);
+    // P7: the token never enters any argv — no embedded-token URL, no post-clone scrub
+    for (const call of gitCalls) {
+      expect(JSON.stringify(call.args)).not.toContain("tok");
+    }
   });
 
   it("branch-continue clones the agent branch and configures the identity and the credential helper", () => {
@@ -75,7 +78,13 @@ describe("prepareWorkspace", () => {
       env: { GIT_CLONE_REPO: "acme/widgets", GIT_CLONE_BRANCH: "agent/42", GIT_AUTHOR_NAME: "Agent", GIT_AUTHOR_EMAIL: "agent@x" },
     });
     prepareWorkspace(deps);
-    expect(gitCalls[0]!.args).toEqual(["clone", "--branch", "agent/42", "https://x-access-token:tok@github.com/acme/widgets.git", "/workspace"]);
+    expect(gitCalls[0]!.args).toEqual([
+      "-c", "credential.helper=/usr/local/bin/git-credential-pat-file",
+      "clone", "--branch", "agent/42", "https://github.com/acme/widgets.git", "/workspace",
+    ]);
+    for (const call of gitCalls) {
+      expect(JSON.stringify(call.args)).not.toContain("tok");
+    }
     const configCalls = gitCalls.filter((call) => call.args[0] === "-C" && call.args[2] === "config");
     expect(configCalls.map((call) => call.args.slice(3).join(" "))).toEqual([
       "user.name Agent", "user.email agent@x", "credential.helper /usr/local/bin/git-credential-pat-file",
@@ -148,10 +157,14 @@ describe("prepareWorkspace", () => {
     prepareWorkspace(deps);
     const args = gitCalls.map((call) => call.args);
     expect(args.some((a) => a.includes("--no-checkout"))).toBe(true);
-    // azh-agents#14: the token-stripped origin still needs credentials for the
-    // PR-head fetch; the helper answers from the token file pointer, so the token
-    // never enters the remote URL or the persisted config.
+    // azh-agents#14: the PR-head fetch needs credentials after the clone; the helper
+    // rides inline on the clone and is persisted in the repo config so the fetch
+    // answers from the token file pointer.
     expect(args.some((a) => a.includes("config") && a.includes("credential.helper"))).toBe(true);
+    // P7: the token never enters any argv — the clone URL is clean
+    for (const call of gitCalls) {
+      expect(JSON.stringify(call.args)).not.toContain("tok");
+    }
     expect(args.some((a) => a.some((x) => x.startsWith("refs/pull/7/")))).toBe(true);
     expect(args.some((a) => a.includes("fetch") && a.includes("abc123"))).toBe(true);
     expect(args.some((a) => a.includes("merge-base") && a.includes("origin/main"))).toBe(true);

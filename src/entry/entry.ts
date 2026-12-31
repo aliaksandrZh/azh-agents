@@ -50,10 +50,16 @@ export type EntryPlan =
   | { kind: "passthrough" }
   | { kind: "prepared" };
 
+/** The image-internal git credential helper path, baked by docker/runtime.Dockerfile.
+ * Declared in the worker-integration contract (docs/worker-integration.md). */
+export const CLONE_CREDENTIAL_HELPER = "/usr/local/bin/git-credential-pat-file";
+
 /**
- * The clone prelude "token → clone → scrub" policy, parameterized by the agent manifest's
- * clone_mode. The token lives ONLY in the host-managed secret file — never in env vars, git
- * config, or image layers. Fork code is untrusted: nothing from the checkout is executed.
+ * The clone prelude policy, parameterized by the agent manifest's clone_mode. The token
+ * lives ONLY in the host-managed secret file — git authenticates through the credential
+ * helper answering from that file, so the token never enters any remote URL, argv, env
+ * var, git config, or image layer. Fork code is untrusted: nothing from the checkout is
+ * executed.
  */
 export function prepareWorkspace(deps: EntryDeps): EntryPlan {
   const { env, cloneMode, git, log, workspace } = deps;
@@ -74,22 +80,23 @@ export function prepareWorkspace(deps: EntryDeps): EntryPlan {
     if (!deps.token)
       throw new EntryError(
         "agent-entry: GIT_CLONE_TOKEN_FILE is required and must hold a token — refusing to run without the repository clone", 1);
-    const cloneUrl = `https://x-access-token:${deps.token}@github.com/${repo}.git`;
+    const cloneUrl = `https://github.com/${repo}.git`;
     if (cloneMode === "branch-continue") {
       const branch = env.GIT_CLONE_BRANCH;
       if (!branch)
         throw new EntryError("agent-entry: GIT_CLONE_BRANCH is required (branch-continue)", 1);
       try {
-        git(["clone", "--branch", branch, cloneUrl, workspace], { env: { GIT_TERMINAL_PROMPT: "0" } });
+        git(["-c", `credential.helper=${CLONE_CREDENTIAL_HELPER}`, "clone", "--branch", branch, cloneUrl, workspace],
+          { env: { GIT_TERMINAL_PROMPT: "0" } });
       } catch {
         throw new EntryError(`agent-entry: fix_branch_unavailable: branch ${branch} cannot be cloned from ${repo}`, 75);
       }
       log(`agent-entry: cloned ${repo} branch ${branch} into ${workspace}\n`);
     } else {
-      git(["clone", cloneUrl, workspace], { env: { GIT_TERMINAL_PROMPT: "0" } });
+      git(["-c", `credential.helper=${CLONE_CREDENTIAL_HELPER}`, "clone", cloneUrl, workspace],
+        { env: { GIT_TERMINAL_PROMPT: "0" } });
       log(`agent-entry: cloned ${repo} into ${workspace}\n`);
     }
-    git(["-C", workspace, "remote", "set-url", "origin", `https://github.com/${repo}.git`]);
 
     if (cloneMode === "branch-continue") {
       const authorName = env.GIT_AUTHOR_NAME;
@@ -100,7 +107,7 @@ export function prepareWorkspace(deps: EntryDeps): EntryPlan {
         throw new EntryError("agent-entry: GIT_AUTHOR_EMAIL is required", 1);
       git(["-C", workspace, "config", "user.name", authorName]);
       git(["-C", workspace, "config", "user.email", authorEmail]);
-      git(["-C", workspace, "config", "credential.helper", "/usr/local/bin/git-credential-pat-file"]);
+      git(["-C", workspace, "config", "credential.helper", CLONE_CREDENTIAL_HELPER]);
     }
   }
   return { kind: "prepared" };
@@ -123,14 +130,13 @@ function preparePinnedReview(deps: EntryDeps): void {
     throw new EntryError(
       "agent-entry: GIT_DEFAULT_BRANCH is required — the reviewer derives the review base itself via merge-base", 1);
 
-  const token = deps.token;
-  git(["clone", "--no-checkout", `https://x-access-token:${token}@github.com/${repo}.git`, workspace],
-    { env: { GIT_TERMINAL_PROMPT: "0" } });
-  git(["-C", workspace, "remote", "set-url", "origin", `https://github.com/${repo}.git`]);
-  // azh-agents#14: the token-stripped origin still needs credentials for the PR-head
-  // fetch; the helper answers from the token file pointer, so the token never enters
-  // the remote URL or the persisted config.
-  git(["-C", workspace, "config", "credential.helper", "/usr/local/bin/git-credential-pat-file"]);
+  // azh-agents#14: the PR-head fetch needs credentials after the clone; the helper rides
+  // inline on the clone (no token in any URL) and is persisted in the repo config so the
+  // fetch answers from the token file pointer — the token never enters the remote URL or
+  // the persisted config as a value.
+  git(["-c", `credential.helper=${CLONE_CREDENTIAL_HELPER}`, "clone", "--no-checkout",
+    `https://github.com/${repo}.git`, workspace], { env: { GIT_TERMINAL_PROMPT: "0" } });
+  git(["-C", workspace, "config", "credential.helper", CLONE_CREDENTIAL_HELPER]);
 
   const prNumber = env.REVIEW_PR_NUMBER;
   const fetchEnv = { GIT_TERMINAL_PROMPT: "0" };
