@@ -8,7 +8,7 @@ by failure.
 
 ## What the package gives the worker
 
-`@aliaksandrzh/azh-agents` ships four bins and the definition loader + provisioner:
+`@aliaksandrzh/azh-agents` ships four bins and the definition loader:
 
 | Bin | Role in the container |
 |---|---|
@@ -25,32 +25,20 @@ prompt, `settings.json`, `models.json`, `skills/`). See
 
 ```ts
 import { materializeAgentProfile } from "@aliaksandrzh/azh-agents";
-import { provisionAgentImage, dockerImageBuilder } from "@aliaksandrzh/azh-agents/provision";
-import { createDockerClient } from "azh-ts-docker";
-
-const docker = createDockerClient({ mode: "cli" });
 
 // host/dev materialization (image-free): agent.json + tools-catalog.json +
 // credentials.json (when any) + prompt + settings + models + skills + mcp.json
 materializeAgentProfile("azh-worker", profileDir, { definitionsDir: "./agent-definitions" });
-
-// image provisioning: validate → materialize into a build context → hooks → build → id
-const imageId = await provisionAgentImage(dockerImageBuilder(docker), {
-  name: "azh-worker",
-  definitionsDir: "./agent-definitions",
-  tag: "azh-worker:local",
-  nodeImage: "node:26-slim",
-  piVersion: "1.6.0",
-});
 ```
 
 ## Step 1 — assemble the image
 
-The provisioner builds the image from the agent's definition with the package's
-`docker/agent.Dockerfile` — the ONE parameterized agent image (Node + pinned Pi + the
-package's bins + the materialized profile). There are no per-agent Dockerfiles anymore:
-everything agent-specific comes from the definition, and the build runs no package
-install, so no registry token is needed and none can leak into a layer.
+The worker builds the image in two layers (see the README's "Building an agent image"):
+the runtime base from the package's `docker/runtime.Dockerfile` — Node + pinned Pi + the
+package's bins + the credential helpers — then the agent delta from the definition's own
+`Dockerfile` (`FROM ${AGENT_BASE_IMAGE}`) over a staging context holding the materialized
+profile. Everything agent-specific comes from the definition, and neither build runs a
+package install, so no registry token is needed and none can leak into a layer.
 
 Credential **values** never enter the image. The definition declares bindings
 (`{ name, env, target }`); the entry exports the pointers at container start from the

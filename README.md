@@ -2,7 +2,7 @@
 
 The shared TypeScript runtime for Pi coding agents: the Runtime Bridge, the communication
 MCP server, the stub RPC agent, the container clone-prelude entry, and the agent
-definition loader + provisioner. The package ships NO agents — agents are defined outside
+definition loader. The package ships NO agents — agents are defined outside
 it (see [`docs/adr/0001-external-agent-definitions.md`](docs/adr/0001-external-agent-definitions.md))
 and consumed as a package by the workers (`ai-worker-02`).
 
@@ -85,33 +85,26 @@ extension may add more):
 Escalations park the flow for exactly one user reply; acks record a fact and continue;
 completion ends the Run. The compiled source of truth lives in `src/tools/catalog.ts`.
 
-## Provisioning an agent image
+## Building an agent image
 
-The provisioner copies the built runtime (the bundled `dist/`, `package.json`) into
-the build context, so run `pnpm build` first (CI does it before integration tests).
-The bundle inlines the package's dependencies, so `dist/` is self-contained and the
-image needs no `node_modules`.
+Images are built in two layers by the consumer (no provisioning API in the package):
 
-```ts
-import { createDockerClient } from "azh-ts-docker";
-import { provisionAgentImage, dockerImageBuilder } from "@aliaksandrzh/azh-agents/provision";
+```sh
+# 1. the runtime base — built from the package root, so run pnpm build first
+#    (the bundle inlines the package's dependencies: dist/ is self-contained,
+#    the image needs no node_modules)
+docker build -f docker/runtime.Dockerfile -t agent-runtime-base .
 
-const imageId = await provisionAgentImage(dockerImageBuilder(createDockerClient({ mode: "cli" })), {
-  name: "azh-worker",
-  definitionsDir: "./agent-definitions",
-  tag: "azh-worker:local",
-  buildArgs: { NODE_IMAGE: "node:27-slim" },
-  hooks: {
-    onValidated: (definition) => { /* inspect or reject */ },
-    onProvisionCredentials: (context, bindings) => { /* bake non-secret pointers only */ },
-    onContext: (context) => { /* amend the build context */ },
-  },
-});
+# 2. the agent delta — a staging context holding the materialized profile under
+#    profile/ (materializeAgentProfile above) plus the definition's own Dockerfile,
+#    built FROM ${AGENT_BASE_IMAGE}
+cp agent-definitions/azh-worker/Dockerfile /tmp/ctx/
+docker build --build-arg AGENT_BASE_IMAGE=agent-runtime-base -t azh-worker /tmp/ctx
 ```
 
-No tokens ever enter the image: the build runs no package install, and credential values
-reach the container at runtime through mounts/env, guided by the definition's bindings
-(the entry exports the pointers from the materialized `credentials.json`).
+No tokens ever enter an image: neither build runs a package install, and credential
+values reach the container at runtime through mounts/env, guided by the definition's
+bindings (the entry exports the pointers from the materialized `credentials.json`).
 
 ## Runtime Bridge
 
@@ -190,11 +183,11 @@ Images are built in two layers:
 
 - `docker/runtime.Dockerfile` — the runtime base (`agent-runtime:base`): Node, the pinned
   Pi, the package's bundled dist and bins, the credential helpers, the entrypoint. Built
-  by the provisioner from the package root; it runs no package install, so no registry
+  by the consumer from the package root; it runs no package install, so no registry
   token is needed and none can leak into a layer.
 - each agent definition's `Dockerfile` — the delta: `FROM ${AGENT_BASE_IMAGE}` (supplied
-  by the provisioner, agents never name the base) plus the materialized profile. Agent
-  authors copy the fixture's delta and add only what their agent needs.
+  at build time via a build arg, agents never name a specific base) plus the materialized
+  profile. Agent authors copy the fixture's delta and add only what their agent needs.
 - `docker/helpers/` — the git/gh credential helpers that read the mounted token file per
   call (never a remote URL, never persisted config, never a long-lived env var).
 

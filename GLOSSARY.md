@@ -27,7 +27,7 @@ Agent. The single input a consumer configures to say "these are my agents".
 
 The act of producing a Materialized Profile from an Agent Definition: validation,
 catalog merge, and writing the runtime-ready profile files. The low-level operation the
-runtime and the provisioner both build on.
+runtime builds on.
 
 ## Materialized Profile
 
@@ -58,18 +58,3 @@ A declared, non-secret association inside an Agent Definition: a credential name
 environment variable that exposes it, and the file target it points at. Bindings carry
 pointers, never values.
 
-## Provisioning
-
-The orchestrated build of an Agent's image: scan the Definition Directory, validate,
-Materialize into a Build Context, run Lifecycle Hooks, build the image, return its id.
-
-## Build Context
-
-The transient directory assembled during Provisioning that Docker builds from. Secret
-values must never enter it.
-
-## Lifecycle Hook
-
-A consumer-supplied interception point in the Provisioning pipeline: after validation,
-amending the Build Context, and baking credential pointers. Hooks reshape the build
-without forking the provisioner.

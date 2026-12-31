@@ -185,9 +185,6 @@ importers:
 
   .:
     dependencies:
-      '@aliaksandrzh/azh-ts-docker':
-        specifier: 0.0.5
-        version: 0.0.5
       '@aliaksandrzh/azh-ts-toolkit':
         specifier: 0.0.3
         version: 0.0.3
@@ -206,14 +203,6 @@ importers:
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2))
 
 packages:
-
-  '@aliaksandrzh/azh-ts-docker@0.0.5':
-    resolution: {integrity: sha512-klspU3kYE7GuAiGwPGUgmsz+VrC+CKJ9XeohYgPL9Dsa4HncB+CMsvbPudOT542/fIYxoDWmKFxLQ0sdOX0XVw==, tarball: https://npm.pkg.github.com/download/@aliaksandrzh/azh-ts-docker/0.0.5/f4505b7f6bf5543d891e86b44f7771e9470767a6}
-    engines: {node: '>=26'}
-
-  '@aliaksandrzh/azh-ts-toolkit@0.0.2':
-    resolution: {integrity: sha512-Kr2bnxb0dpfQoqTjsAlLKmuaOb9zdtrqg+EalTVMoHkysqcAvsilU5ahZCZSHn0cIwZlBrZ0RMFg7jweC+Vyzg==, tarball: https://npm.pkg.github.com/download/@aliaksandrzh/azh-ts-toolkit/0.0.2/71aea3d1bdd0017d98b73bcb3f714d00f3e322ab}
-    engines: {node: '>=26'}
 
   '@aliaksandrzh/azh-ts-toolkit@0.0.3':
     resolution: {integrity: sha512-e20xtUuo6LOOANezefqr/YUdaShMLZ0VjBto41x3MCS2GB6Xcf+OEHeM+y84azifK/dXcGJVlBwgDVemWV4o3Q==, tarball: https://npm.pkg.github.com/download/@aliaksandrzh/azh-ts-toolkit/0.0.3/f3cbd1672f71cf396387da822db5922210b7eae8}
@@ -910,12 +899,6 @@ packages:
     hasBin: true
 
 snapshots:
-
-  '@aliaksandrzh/azh-ts-docker@0.0.5':
-    dependencies:
-      '@aliaksandrzh/azh-ts-toolkit': 0.0.2
-
-  '@aliaksandrzh/azh-ts-toolkit@0.0.2': {}
 
   '@aliaksandrzh/azh-ts-toolkit@0.0.3': {}
 

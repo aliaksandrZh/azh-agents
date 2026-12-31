@@ -83,8 +83,8 @@ export function materializeAgentProfile(
   materializeProfile(loadDefinition(name, options.definitionsDir), targetDir, options);
 }
 
-/** Low-level materialization of an already-loaded profile — the provisioner materializes
- * once and reuses the loaded definition for its hooks. */
+/** Low-level materialization of an already-loaded profile — for callers that hold
+ * an already-loaded definition and reuse it across targets. */
 export function materializeProfile(
   profile: AgentProfile,
   targetDir: string,
