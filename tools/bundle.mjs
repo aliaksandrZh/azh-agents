@@ -11,7 +11,6 @@ const entries = [
   ["src/stub/cli.ts", "dist/stub/cli.js"],
   ["src/entry/index.ts", "dist/entry/index.js"],
   ["src/entry/cli.ts", "dist/entry/cli.js"],
-  ["src/provision/index.ts", "dist/provision/index.js"],
 ];
 
 await Promise.all(
