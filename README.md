@@ -200,7 +200,8 @@ config value, or image layer.
 Images are built in two layers:
 
 - `docker/runtime.Dockerfile` — the runtime base (`agent-runtime:base`): Node, the pinned
-  Pi, the package's bundled dist and bins, the credential helpers, the entrypoint. Built
+  Pi, the pinned gh CLI (checksum-verified official .deb), the package's bundled dist and
+  bins, the credential helpers, the entrypoint. Built
   by the consumer from the package root; it runs no package install, so no registry
   token is needed and none can leak into a layer. The base declares its contracts as
   LABELs — `agent-runtime.entry-contract` pins the entry-prelude contract version,
@@ -211,7 +212,9 @@ Images are built in two layers:
   at build time via a build arg, agents never name a specific base) plus the materialized
   profile. Agent authors copy the fixture's delta and add only what their agent needs.
 - `docker/helpers/` — the git/gh credential helpers that read the mounted token file per
-  call (never a remote URL, never persisted config, never a long-lived env var).
+  call (never a remote URL, never persisted config, never a long-lived env var). The
+  shipped `gh` wrapper shadows `/usr/bin/gh` — the pinned binary the base itself
+  installs — and injects `GH_TOKEN` from the token file for the call.
 
 ## Development
 
