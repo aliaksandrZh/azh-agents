@@ -19,6 +19,7 @@
     ".": "./dist/index.js",
     "./bridge": "./dist/bridge/index.js",
     "./events-listener": "./dist/events-listener/index.js",
+    "./definitions": "./dist/definitions/index.js",
     "./mcp": "./dist/mcp/index.js",
     "./stub": "./dist/stub/index.js",
     "./entry": "./dist/entry/index.js"

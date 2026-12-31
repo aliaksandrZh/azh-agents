@@ -31,6 +31,9 @@ export interface AgentProfile {
   toolCatalog: ToolCatalog;
   /** Credential bindings declared by the definition; empty when none. */
   credentials: CredentialBinding[];
+  /** Extra MCP server entries declared by the definition's mcp.json, merged over
+   * the generated communication-only file at materialization; empty when absent. */
+  extraMcpServers: Record<string, unknown>;
   /** Files and directories copied verbatim into the materialized profile. */
   assetNames: string[];
   /** The definition directory this profile was loaded from. */

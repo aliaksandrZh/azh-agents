@@ -14,9 +14,9 @@ defined outside this package.
 ## Agent Definition
 
 The complete, self-contained specification of one Agent, owned by the consumer of this
-package: manifest, boot prompt, pi settings, models, skills, tool extensions and
-credential bindings. An Agent Definition is data, never code, and never contains
-secret values.
+package: manifest, boot prompt, pi settings, models, skills, tool extensions, extra MCP
+servers and credential bindings. An Agent Definition is data, never code, and never
+contains secret values.
 
 ## Definition Directory
 
@@ -32,8 +32,9 @@ runtime builds on.
 ## Materialized Profile
 
 The runtime-facing output of Materialization: the profile directory as the bridge, MCP
-server and entry consume it, including the merged tool catalog. The internal layout of
-an image is not part of any public contract.
+server and entry consume it, including the merged tool catalog and the merged mcp.json
+(the generated communication entry plus the definition's extra servers). The internal
+layout of an image is not part of any public contract.
 
 ## Tool Catalog
 

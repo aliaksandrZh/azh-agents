@@ -3,6 +3,7 @@ import { build } from "esbuild";
 
 const entries = [
   ["src/index.ts", "dist/index.js"],
+  ["src/definitions/index.ts", "dist/definitions/index.js"],
   ["src/bridge/index.ts", "dist/bridge/index.js"],
   ["src/bridge/cli.ts", "dist/bridge/cli.js"],
   ["src/mcp/index.ts", "dist/mcp/index.js"],

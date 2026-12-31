@@ -46,6 +46,7 @@ agent-definitions/
     ├── agent.json          # manifest: clone mode, tools, forward allow-list, resources
     ├── tool-catalog.json   # optional: NEW communication tools (conflicts rejected)
     ├── credentials.json    # optional: credential bindings — pointers only, never values
+    ├── mcp.json            # optional: EXTRA MCP servers, merged over the generated file
     ├── APPEND_SYSTEM.md    # boot prompt, settings.json, models.json
     └── skills/
 ```
@@ -64,6 +65,16 @@ materializeAgentProfile("azh-worker", "/opt/pi-agent/profile", {
 definition with `azh-ts-toolkit` (no zod) — an invalid definition fails closed before any
 build. A `tool-catalog.json` extension may add tools; the merged catalog is materialized
 beside `agent.json` and the MCP server and bridge route policy load it file-first.
+
+An optional definition-level `mcp.json` declares EXTRA MCP servers, merged over the
+generated communication-only file at materialization; an entry named `communication`
+collides with the generated one and is a validation error, so definitions never hardcode
+image-internal paths. The generated entry's manifest argument defaults to the
+runtime-stable `/opt/pi-agent/profile/agent.json` (override with `manifestArgPath` when
+materializing outside the image layout).
+
+The whole surface — loader/validator/materializer, the tool catalog and its file readers,
+and the mcp.json generator/merger — is importable as `@aliaksandrzh/azh-agents/definitions`.
 
 ### Communication tools
 
