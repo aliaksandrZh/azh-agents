@@ -29,7 +29,7 @@ pnpm add @aliaksandrzh/azh-agents
 | Events Listener | — | The worker side of `/events`: an HTTP listener (`@aliaksandrzh/azh-agents/events-listener`) that receives the bridge's deliveries — `{ route, body }` with `x-run-token` — validates the wire shape, and hands each AgentEvent to the consumer's `authorize` and `onAgentEvent`. Serves deliveries concurrently, answers after the injected callbacks resolve, guarantees at-least-once in per-Run arrival order; dedup and effect ordering belong to the consumer. |
 | Communication MCP server | `azh-agents-mcp` | Exposes ONLY the agent manifest's communication tools (intersection with the merged tool catalog) over MCP stdio; validates payloads against the catalog field rows, answers with hints. |
 | Stub agent | `azh-agents-stub` | The pi-RPC-shaped fake agent (scenario levers: `succeed`, `no_completion`, `escalate`, `bad_payload`, `fail`, `hang`, `never_start`, `permission_denied`, `mcp_failed`, `worker_loop`). |
-| Container entry | `azh-agents-entry` | The clone prelude "token → clone → scrub", parameterized by the profile manifest's `clone_mode` (`none`, `plain`, `branch-continue`, `pinned-review`). |
+| Container entry | `azh-agents-entry` | The clone prelude "token file → credential helper → clone", parameterized by the profile manifest's `clone_mode` (`none`, `plain`, `branch-continue`, `pinned-review`). |
 
 The worker-repository integration guide — starting, stopping and communicating with the
 agents (run tree, env contract, the `/events` callback surface, the completion mandate,
@@ -184,9 +184,11 @@ The clone prelude reads `clone_mode` from `/opt/pi-agent/profile/agent.json`:
   pinned head (`refs/pull/<n>/head` fallback), verify the pinned SHA, derive the review
   base locally via merge-base, write `.review/diff.patch`, then make the tree read-only
 
-The token travels only through the host-managed file at `GIT_CLONE_TOKEN_FILE`; it is
-scrubbed from every remote URL after cloning and never enters env vars, git config, or
-image layers.
+The token travels only through the host-managed file at `GIT_CLONE_TOKEN_FILE`: git
+authenticates through the credential helper (`/usr/local/bin/git-credential-pat-file`,
+passed inline to the clone and persisted in the repo config where pushes/fetches need
+it) answering from that file. The token never enters any remote URL, env var, git
+config value, or image layer.
 
 ## Container images
 

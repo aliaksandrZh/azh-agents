@@ -7,9 +7,9 @@ import { prepareWorkspace, EntryError, WorkspaceReuseError, ReviewSourceUnavaila
 import type { EntryDeps } from "../../src/entry/entry.ts";
 
 /**
- * The harness runs the entry policy against REAL git. The shell contract's github clone
- * URL (`https://x-access-token:<token>@github.com/<owner>/<repo>.git`) is rewritten to the
- * local bare-origin fixture, so clone/fetch/merge-base/diff all execute for real.
+ * The harness runs the entry policy against REAL git. The github clone URL
+ * (`https://github.com/<owner>/<repo>.git` — P7: no token in any URL) is rewritten to
+ * the local bare-origin fixture, so clone/fetch/merge-base/diff all execute for real.
  */
 interface Harness {
   deps: EntryDeps;
@@ -53,15 +53,16 @@ function makeHarness(workspace: string, originDir: string, overrides: Partial<En
 }
 
 function rewriteUrls(args: string[], originDir: string): string[] {
-  const touchesNetwork = args[0] === "clone"
-    || args.some((a) => a === "fetch" || a === "push" || a === "ls-remote");
+  // P7: the clone rides after the inline "-c credential.helper=..." — match the
+  // command anywhere in argv, not just at args[0]
+  const touchesNetwork = args.some((a) => a === "clone" || a === "fetch" || a === "push" || a === "ls-remote");
   if (!touchesNetwork) return args;
   return args.map((arg) => {
     if (typeof arg !== "string") return arg;
-    // the remote name rides to the local fixture: the production remote (scrubbed or not)
-    // is a network URL the local harness cannot reach
+    // the remote name rides to the local fixture: the production remote is a network
+    // URL the local harness cannot reach
     if (arg === "origin") return originDir;
-    if (/^https:\/\/x-access-token:local-token@github\.com\/.+\.git$/.test(arg)) return originDir;
+    if (/^https:\/\/(x-access-token:local-token@)?github\.com\/.+\.git$/.test(arg)) return originDir;
     return arg;
   });
 }
@@ -88,7 +89,7 @@ function restoreWritable(root: string): void {
 }
 
 describe("agent entry clone prelude against a real git remote", () => {
-  it("plain clones the default branch into an empty workspace and scrubs the remote URL", () => {
+  it("plain clones the default branch into an empty workspace — the remote URL never holds a token", () => {
     const { workspace, origin } = initWorkspaceRepo("entry-plain-");
     const target = sibling(origin, "clone-plain");
     try {
