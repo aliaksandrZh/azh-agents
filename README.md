@@ -26,7 +26,7 @@ pnpm add @aliaksandrzh/azh-agents
 | Component | Bin | Purpose |
 |---|---|---|
 | Runtime Bridge | `azh-agents-bridge` | Supervises the agent (real Pi in `--mode rpc` or the stub) inside the agent container, maps the RPC event stream to RunEvents, spools every callback durably before sending, delivers to the worker's `/events` endpoint, owns the completion mandate and the stop sequence. |
-| Events Listener | — | The worker side of `/events`: an HTTP listener (`@aliaksandrzh/azh-agents/events-listener`) that receives the bridge's deliveries — `{ route, body }` with `x-run-token` — validates the wire shape, and hands each AgentEvent to the consumer's `authorize` and `onAgentEvent`. Serves deliveries concurrently, answers after the injected callbacks resolve, guarantees at-least-once in per-Run arrival order; dedup and effect ordering belong to the consumer. |
+| Events Listener | — | The worker side of `/events`: an HTTP listener (`@aliaksandrzh/azh-agents/events-listener`) that receives the bridge's deliveries — `{ route, body }` with `x-run-token` — validates the wire shape, and hands each AgentEvent to the consumer's `authorize` and `onAgentEvent`. Serves deliveries concurrently, answers after the injected callbacks resolve, guarantees at-least-once in per-Run arrival order; dedup and effect ordering belong to the consumer. The full wire surface is a declared contract in [`docs/worker-integration.md`](docs/worker-integration.md) (label `agent-runtime.wire`). |
 | Communication MCP server | `azh-agents-mcp` | Exposes ONLY the agent manifest's communication tools (intersection with the merged tool catalog) over MCP stdio; validates payloads against the catalog field rows, answers with hints. |
 | Stub agent | `azh-agents-stub` | The pi-RPC-shaped fake agent (scenario levers: `succeed`, `no_completion`, `escalate`, `bad_payload`, `fail`, `hang`, `never_start`, `permission_denied`, `mcp_failed`, `worker_loop`). |
 | Container entry | `azh-agents-entry` | The clone prelude "token file → credential helper → clone", parameterized by the profile manifest's `clone_mode` (`none`, `plain`, `branch-continue`, `pinned-review`). |
@@ -203,9 +203,10 @@ Images are built in two layers:
   Pi, the package's bundled dist and bins, the credential helpers, the entrypoint. Built
   by the consumer from the package root; it runs no package install, so no registry
   token is needed and none can leak into a layer. The base declares its contracts as
-  LABELs — `agent-runtime.entry-contract` pins the entry-prelude contract version
+  LABELs — `agent-runtime.entry-contract` pins the entry-prelude contract version,
+  `agent-runtime.wire` pins the events wire contract version
   ([`docs/worker-integration.md`](docs/worker-integration.md)); consumers verify the
-  label at build time.
+  labels at build time.
 - each agent definition's `Dockerfile` — the delta: `FROM ${AGENT_BASE_IMAGE}` (supplied
   at build time via a build arg, agents never name a specific base) plus the materialized
   profile. Agent authors copy the fixture's delta and add only what their agent needs.

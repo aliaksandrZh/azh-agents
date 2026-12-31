@@ -175,7 +175,8 @@ report_completion()                  completion — the MANDATORY final call of 
 ```
 
 The worker's side of the wire is one HTTP surface — `POST {PI_CALLBACK_BASE_URL}/events`
-with header `x-run-token: <PI_RUN_TOKEN>` and body `{ route, body }`:
+with header `x-run-token: <PI_RUN_TOKEN>` and body `{ route, body }` (the byte-precise
+declaration lives in [The events wire contract](#the-events-wire-contract) below):
 
 | Route | What arrives | Delivery semantics |
 |---|---|---|
@@ -194,6 +195,49 @@ entry from the spool. A delivered terminal writes `.terminal-delivered` in the s
 **Restart semantics:** the spool is the source of truth. If the container dies mid-run,
 the worker restarts it with the SAME run tree — the backlog redelivers verbatim (same
 eventIds), the run re-executes, and dedup happens at ingestion.
+
+## The events wire contract
+
+`agent-runtime-base` bakes the bridge's sender behind `LABEL agent-runtime.wire="1"`.
+The label's value is the contract version: a bump means the surface below changed, and a
+consumer that verifies the label at build time fails loudly instead of discovering the
+change mid-run as failed deliveries. The contract — what the bridge sends and what
+`createAgentEventsListener` answers:
+
+**Endpoint and auth:** `POST {PI_CALLBACK_BASE_URL}/events`, header
+`x-run-token: <PI_RUN_TOKEN>` on every delivery. The worker's `authorize` callback owns
+the decision — an authorize failure or a falsy answer is `403`.
+
+**Envelope:** a JSON object `{ route, body }`; every route's body carries `sessionId` —
+the worker settles nothing that does not name this run's session.
+
+**Routes and body shapes:**
+
+| Route | Body (beyond `sessionId`) | Shape source |
+|---|---|---|
+| `heartbeat` | `occurredAt` | coalesced to the latest value |
+| `events` | `eventId`, `type`, `occurredAt`, `payload` (object) | `RunEventBody` — only the types in the profile's `forward_progress_events` |
+| `tool` | `eventId`, `occurredAt`, `toolName`, `args` (object) | one callback per observed, error-free manifest-tool call |
+| `completed` | `eventId`, `occurredAt`, `sessionFilePath?`, `result?: { summary, branch, commitSha }` | terminal — after a confirmed completion |
+| `failed` | `eventId`, `occurredAt`, `error: { code, message }` | terminal |
+| `cancelled` | `eventId`, `occurredAt`, `reason` | terminal |
+
+**Status codes (listener → bridge):**
+
+| Status | Meaning | Bridge's reaction |
+|---|---|---|
+| `200` | persisted (the worker's `onAgentEvent` resolved) | spool entry removed |
+| `404` | wrong method or URL (only `POST /events` exists) | non-retryable → parked |
+| `403` | unauthorized — missing/bad `x-run-token` or the `authorize` callback failed | non-retryable → parked |
+| `400` | malformed JSON or a wire-shape violation | non-retryable → parked |
+| `500` | the worker's `onAgentEvent` rejected | retryable |
+
+**Delivery semantics:** a parked (non-retryable) spool entry stays on disk as
+`<name>.rejected` for operator follow-up. `408`, `429`, `5xx` and network failures retry
+on the backoff list; terminal routes (`completed`/`failed`/`cancelled`) retry forever on
+their own interval — a 409/403 on `cancelled` (already terminal) is accepted as done.
+Guarantees: at-least-once, in per-Run arrival order, deterministic eventIds where
+restarts redeliver verbatim (`<runId>-tool-<callId>`); dedup belongs to the consumer.
 
 ## Step 5 — the completion mandate
 

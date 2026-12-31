@@ -30,6 +30,10 @@ LABEL pi.version="1.6.0"
 # declared in docs/worker-integration.md; a consumer verifies this label at base-verify
 # time, so a base bump that changes the surface fails the build instead of a run.
 LABEL agent-runtime.entry-contract="1"
+# The events wire contract version (endpoint, auth header, route/body envelope, status
+# codes, delivery semantics) declared in docs/worker-integration.md; verified by
+# consumers at base-verify time, same as the entry-contract label.
+LABEL agent-runtime.wire="1"
 
 WORKDIR /workspace
 

@@ -66,3 +66,10 @@ A declared, non-secret association inside an Agent Definition: a credential name
 environment variable that exposes it, and the file target it points at. Bindings carry
 pointers, never values.
 
+## Events Wire Contract
+
+The declared HTTP surface between the Bridge (sender) and the worker's listener
+(receiver): endpoint, auth header, the `{ route, body }` envelope, per-route body
+shapes, status codes, and delivery/retry semantics. Versioned by a base-image label so
+a runtime bump that changes the surface fails at build verification, not mid-run.
+
