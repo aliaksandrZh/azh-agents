@@ -56,8 +56,14 @@ LABEL agent-runtime.wire="1"
 
 WORKDIR /workspace
 
+# The pinned agent command is coherent: bin = the real pi, args = the rpc mode the
+# bridge speaks. The bridge's own fallback (when neither env is set) points at the
+# bundled stub module — a dev convenience outside the image; stub agents override both
+# envs, real pi agents inherit this one.
 ENV PI_CODING_AGENT_DIR=/opt/.pi/agent \
     PI_AGENT_BIN=pi \
+    PI_AGENT_ARGS="--mode rpc" \
+    PI_AGENT_ARGS="--mode rpc" \
     PI_COMPLETION_NUDGES=2 \
     PI_HEARTBEAT_SECONDS=15 \
     PI_EVENT_CADENCE_SECONDS=5
