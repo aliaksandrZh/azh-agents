@@ -184,6 +184,11 @@ The clone prelude reads `clone_mode` from `/opt/pi-agent/profile/agent.json`:
   pinned head (`refs/pull/<n>/head` fallback), verify the pinned SHA, derive the review
   base locally via merge-base, write `.review/diff.patch`, then make the tree read-only
 
+The full prelude surface — clone modes, the env names the entry reads, the baked paths,
+and the exit codes — is a declared contract in
+[`docs/worker-integration.md`](docs/worker-integration.md) (label
+`agent-runtime.entry-contract`).
+
 The token travels only through the host-managed file at `GIT_CLONE_TOKEN_FILE`: git
 authenticates through the credential helper (`/usr/local/bin/git-credential-pat-file`,
 passed inline to the clone and persisted in the repo config where pushes/fetches need
@@ -197,7 +202,10 @@ Images are built in two layers:
 - `docker/runtime.Dockerfile` — the runtime base (`agent-runtime:base`): Node, the pinned
   Pi, the package's bundled dist and bins, the credential helpers, the entrypoint. Built
   by the consumer from the package root; it runs no package install, so no registry
-  token is needed and none can leak into a layer.
+  token is needed and none can leak into a layer. The base declares its contracts as
+  LABELs — `agent-runtime.entry-contract` pins the entry-prelude contract version
+  ([`docs/worker-integration.md`](docs/worker-integration.md)); consumers verify the
+  label at build time.
 - each agent definition's `Dockerfile` — the delta: `FROM ${AGENT_BASE_IMAGE}` (supplied
   at build time via a build arg, agents never name a specific base) plus the materialized
   profile. Agent authors copy the fixture's delta and add only what their agent needs.

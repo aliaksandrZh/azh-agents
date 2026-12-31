@@ -86,16 +86,65 @@ Image-level env (baked, not per-run): `PI_AGENT_BIN`/`PI_AGENT_ARGS` (the agent 
 `PI_COMPLETION_NUDGES`, `PI_MCP_PROBE_TIMEOUT_SECONDS`, `PI_HEARTBEAT_SECONDS`,
 `PI_EVENT_CADENCE_SECONDS`.
 
-The container runs `azh-agents-entry azh-agents-bridge`. The entry's `clone_mode` (from
-the profile's `agent.json`) drives the prelude — `none` (stub), `plain`, `branch-continue`
-(coder: `GIT_CLONE_BRANCH`, `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL` required), or
-`pinned-review` (`REVIEW_HEAD_SHA`, `REVIEW_PR_NUMBER`, `GIT_DEFAULT_BRANCH` required).
-The clone token travels only through the host-managed file at `GIT_CLONE_TOKEN_FILE`.
+The container runs `azh-agents-entry azh-agents-bridge`. The entry's prelude is a
+**declared contract** — see [The entry prelude contract](#the-entry-prelude-contract)
+below for the clone modes, the env names it reads, the baked paths, and the exit codes.
 
 **Session continuation:** to resume a run, mount the same session directory and pass the
 same `PI_SESSION_ID` with a new `PI_RUN_ID` — pi reopens the persisted session and the
 agent continues from where it stopped. The workspace may be reused too (retry reuse: the
 entry keeps a non-empty workspace untouched).
+
+## The entry prelude contract
+
+`agent-runtime-base` bakes the entry prelude behind `LABEL agent-runtime.entry-contract="1"`.
+The label's value is the contract version: a bump means the surface below changed, and a
+consumer that verifies the label at build time fails loudly instead of discovering the
+change mid-run as `review_source_unavailable`.
+
+**Clone modes** — `clone_mode` is read from the profile manifest
+(`/opt/pi-agent/profile/agent.json`; unreadable or absent → `plain`):
+
+| Mode | Prelude |
+|---|---|
+| `none` | none — the stub proves the pipeline without credentials |
+| `plain` | clone the repository's default branch into `/workspace` |
+| `branch-continue` | clone `GIT_CLONE_BRANCH`, set the commit identity, persist the credential helper for pushes |
+| `pinned-review` | read-only review checkout: `--no-checkout` clone, fetch the pinned head (`refs/pull/<n>/head` with a fallback to `REVIEW_HEAD_SHA`), verify the SHA, derive the review base via merge-base, write `.review/diff.patch`, make the tree read-only |
+
+**Run env the entry reads:**
+
+| Env | Mode | Meaning |
+|---|---|---|
+| `GIT_CLONE_REPO` | all clone modes | `<owner>/<repo>`; absent → the prelude does nothing (stub-style passthrough) |
+| `GIT_CLONE_TOKEN_FILE` | all clone modes | the host-managed token file path; absent or empty → the entry refuses (exit 1) whenever a clone is required |
+| `GIT_CLONE_BRANCH` | branch-continue | required (exit 1) |
+| `GIT_AUTHOR_NAME` / `GIT_AUTHOR_EMAIL` | branch-continue | required commit identity (exit 1) |
+| `REVIEW_HEAD_SHA` | pinned-review | required (exit 1) |
+| `REVIEW_PR_NUMBER` | pinned-review | optional; absent → the fetch falls back to the raw SHA |
+| `GIT_DEFAULT_BRANCH` | pinned-review | required — the review base derives locally via merge-base (exit 1) |
+
+**Baked paths:**
+
+| Path | Role |
+|---|---|
+| `/workspace` | the clone target; plain/branch-continue keep a non-empty workspace (retry reuse), pinned-review refuses it (exit 70) |
+| `/workspace/.review/diff.patch` | the review diff written by `pinned-review` |
+| `/opt/pi-agent/profile/agent.json` | the manifest the entry reads `clone_mode` from |
+| `/usr/local/bin/git-credential-pat-file` | the git credential helper answering from `GIT_CLONE_TOKEN_FILE` |
+| `/run/secrets/auth.json` | copied to the profile directory when present, before the child execs |
+
+**Auth posture:** git authenticates through the credential helper passed inline to the
+clone (`-c credential.helper=...`); the token never enters any remote URL, argv, env var,
+git config value, or image layer. `branch-continue` and `pinned-review` persist the
+helper in the repo config — the coder push and the PR-head fetch authenticate from the
+token file pointer. Fork code is untrusted: nothing from the checkout is executed.
+
+**Exit codes:** the child's exit code passes through (a fatal signal is re-raised); the
+prelude itself exits `1` for wiring failures (missing required env/token, no command, git
+failure), `70` for the workspace-reuse refusal, `75` for
+`review_source_unavailable`/`fix_branch_unavailable`, and `78` for an unknown
+`clone_mode`.
 
 ## Step 3 — the task prompt
 
