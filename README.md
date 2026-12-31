@@ -101,10 +101,11 @@ completion ends the Run. The compiled source of truth lives in `src/tools/catalo
 Images are built in two layers by the consumer (no provisioning API in the package):
 
 ```sh
-# 1. the runtime base — built from the package root, so run pnpm build first
-#    (the bundle inlines the package's dependencies: dist/ is self-contained,
-#    the image needs no node_modules)
-docker build -f docker/runtime.Dockerfile -t agent-runtime-base .
+# 1. the runtime base — the script runs from the repository root and fails loudly
+#    without a prior pnpm build (the bundle inlines the package's dependencies:
+#    dist/ is self-contained, the image needs no node_modules)
+./docker/build-runtime-base.sh            # tags agent-runtime-base:<package version>
+./docker/build-runtime-base.sh <tag>      # custom tag
 
 # 2. the agent delta — a staging context holding the materialized profile under
 #    profile/ (materializeAgentProfile above) plus the definition's own Dockerfile,
